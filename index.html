@@ -1,825 +1,2477 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ドコモ営業道場</title>
-</head>
-<body>
-<div id="app"></div>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EngiFlow AI - Adaptive Writing Coach</title>
+<meta name="description" content="1日3問。自由英作文と和文英訳で「直訳日本語」から抜け出す、間隔反復ベースの英語ライティング学習アプリ。">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#eef2ff">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="EngiFlow AI - Adaptive Writing Coach">
+<meta property="og:description" content="1日3問の英作文トレーニング。自由英作文＋和文英訳、学習履歴つき。">
+<meta name="twitter:card" content="summary">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%234f46e5'/><text y='72' x='50' font-size='60' text-anchor='middle' fill='white' font-family='sans-serif'>E</text></svg>">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<!-- Phosphor Icons: bold ウェイトのみ -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
+
+<!-- Tailwind Play CDN（バージョン固定） -->
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
 
 <style>
-  :root{
-    --paper:#FBF6EE;
-    --paper2:#F3EADC;
-    --ink:#1A1512;
-    --ink2:#5B5048;
-    --crimson:#C8102E;
-    --crimson-d:#9B0A22;
-    --gold:#C8902B;
-    --slate:#3C4A52;
-    --green:#2E7D52;
-    --red-soft:#E8C4C4;
-    --line:#D8CBB8;
-    --shadow:0 1px 0 rgba(26,21,18,.04), 0 8px 28px -18px rgba(26,21,18,.45);
+  html { background-color: #f1f5f9; }
+  body { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', system-ui, sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  /* ---- 本文サイズ：英語・日本語の「読む部分」を大きく ---- */
+  .q-jp  { font-size: 1.375rem; line-height: 1.9; font-weight: 600; letter-spacing: .01em; }
+  .q-en  { font-size: 1.25rem;  line-height: 1.85; }
+  .ans-in{ font-size: 1.1875rem; line-height: 1.85; }
+  @media (min-width: 768px) {
+    .q-jp  { font-size: 1.625rem; }
+    .q-en  { font-size: 1.375rem; }
+    .ans-in{ font-size: 1.25rem; }
   }
-  *{box-sizing:border-box}
-  html{background:var(--paper);height:100%;-webkit-text-size-adjust:100%}
-  body{margin:0;min-height:100%;background:var(--paper);overflow-x:hidden}
-  #app{
-    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
-    color:var(--ink);
-    max-width:760px;margin:0 auto;padding:0 16px 80px;
-    -webkit-font-smoothing:antialiased;
+
+  .diff-del { background:#ffe4e6; color:#9f1239; text-decoration:line-through; padding:.05em .3em; border-radius:.3rem; }
+  .diff-add { background:#d1fae5; color:#065f46; font-weight:700; padding:.05em .3em; border-radius:.3rem; }
+  .hl-key   { background:#e0e7ff; color:#3730a3; font-weight:700; padding:.05em .3em; border-radius:.3rem; }
+
+  /* 状態スタイルは素のCSSで持つ（JSでclassNameを丸ごと差し替えないため） */
+  .tag-btn { border:1px solid #cbd5e1; background:#fff; color:#475569; }
+  .tag-btn:hover { background:#f8fafc; }
+  .tag-btn[aria-pressed="true"][data-type="new"]      { border-color:#e11d48; background:#fff1f2; color:#be123c; font-weight:700; }
+  .tag-btn[aria-pressed="true"][data-type="recall"]   { border-color:#d97706; background:#fffbeb; color:#b45309; font-weight:700; }
+  .tag-btn[aria-pressed="true"][data-type="mastered"] { border-color:#059669; background:#ecfdf5; color:#047857; font-weight:700; }
+
+  .nav-btn[aria-current="page"] { background:#4f46e5; color:#fff; }
+  .chip[data-cat="new"]      { background:#fff1f2; color:#be123c; border-color:#fecdd3; }
+  .chip[data-cat="recall"]   { background:#fffbeb; color:#b45309; border-color:#fde68a; }
+  .chip[data-cat="mastered"] { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+
+  .bank-tab[aria-pressed="true"] { background:#4f46e5; color:#fff; }
+
+  :focus-visible { outline:2px solid #4f46e5; outline-offset:2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
   }
-  .mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
-  .seal{
-    font-family:serif;color:var(--crimson);
-    border:2px solid var(--crimson);border-radius:6px;
-    display:inline-grid;place-items:center;width:42px;height:42px;
-    line-height:1.05;font-size:13px;font-weight:700;letter-spacing:2px;
-    writing-mode:vertical-rl;padding:3px 0;
-  }
-  /* ---- header ---- */
-  header{padding:22px 0 14px;border-bottom:2px solid var(--ink);margin-bottom:4px}
-  .h-top{display:flex;align-items:center;gap:12px}
-  .h-title{font-size:25px;font-weight:800;letter-spacing:.04em;line-height:1.1}
-  .h-sub{font-size:12px;color:var(--ink2);margin-top:3px;letter-spacing:.06em}
-  .rankbar{display:flex;align-items:center;gap:12px;margin-top:16px;
-    background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:11px 14px}
-  .belt{width:46px;height:46px;border-radius:10px;flex:0 0 auto;display:grid;place-items:center;
-    font-weight:800;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3);box-shadow:inset 0 0 0 3px rgba(255,255,255,.18)}
-  .rank-meta{flex:1;min-width:0}
-  .rank-name{font-weight:800;font-size:15px}
-  .rank-pts{font-size:11px;color:var(--ink2);margin-top:1px}
-  .pbar{height:7px;background:#E3D8C6;border-radius:99px;margin-top:7px;overflow:hidden}
-  .pbar > i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--crimson));border-radius:99px;transition:width .5s}
-  /* ---- cards / buttons ---- */
-  .grid{display:grid;gap:12px;margin-top:18px}
-  @media(min-width:560px){.grid.two{grid-template-columns:1fr 1fr}}
-  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 16px;box-shadow:var(--shadow);
-    text-align:left;cursor:pointer;transition:transform .12s, box-shadow .12s, border-color .12s;width:100%;font:inherit;color:inherit;display:block}
-  .card:hover{transform:translateY(-2px);border-color:var(--crimson)}
-  .card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-  .card .eyebrow{font-size:11px;letter-spacing:.14em;color:var(--crimson);font-weight:700;text-transform:uppercase}
-  .card h3{font-size:18px;margin:6px 0 4px;font-weight:800}
-  .card p{font-size:13px;color:var(--ink2);line-height:1.55;margin:0}
-  .card .stat{font-size:11px;color:var(--ink2);margin-top:9px}
-  .banner{background:#FFF7E8;border:1px solid #EAD9AE;border-radius:10px;padding:10px 12px;font-size:11.5px;color:#7A621F;line-height:1.5;margin-top:14px}
-  .back{background:none;border:none;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;padding:8px 0;display:inline-flex;gap:6px;align-items:center}
-  .back:hover{color:var(--crimson)}
-  .section-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 0 2px}
-  .section-h h2{font-size:21px;font-weight:800;letter-spacing:.03em}
-  .section-h .n{font-size:12px;color:var(--ink2)}
-  /* ---- quiz ---- */
-  .qwrap{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 18px;box-shadow:var(--shadow);margin-top:14px}
-  .qmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:6px}
-  .qtext{font-size:18px;font-weight:700;line-height:1.5;margin:4px 0 16px}
-  .opt{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--paper);border:1.5px solid var(--line);
-    border-radius:11px;padding:13px 14px;margin-bottom:9px;cursor:pointer;transition:.12s;font-size:14.5px;line-height:1.4}
-  .opt:hover{border-color:var(--crimson)}
-  .opt:disabled{cursor:default}
-  .opt.correct{border-color:var(--green);background:#EAF5EF}
-  .opt.wrong{border-color:var(--crimson);background:#FBECEC}
-  .opt .mk{font-weight:800;margin-right:8px;color:var(--ink2)}
-  .explain{background:var(--paper2);border-left:3px solid var(--crimson);border-radius:0 8px 8px 0;
-    padding:12px 14px;font-size:13.5px;line-height:1.6;margin-top:4px}
-  .explain b{color:var(--crimson-d)}
-  .btn{background:var(--crimson);color:#fff;border:none;border-radius:11px;padding:13px 20px;font:inherit;font-weight:700;
-    font-size:15px;cursor:pointer;transition:.12s;letter-spacing:.04em}
-  .btn:hover{background:var(--crimson-d)}
-  .btn:disabled{opacity:.4;cursor:default}
-  .btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
-  .btn.ghost:hover{background:var(--paper2)}
-  .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
-  /* ---- result ---- */
-  .result{text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px 20px;box-shadow:var(--shadow);margin-top:16px}
-  .result .big{font-size:46px;font-weight:800;color:var(--crimson);line-height:1}
-  .result .lbl{font-size:13px;color:var(--ink2);margin-top:6px}
-  .gain{display:inline-block;margin-top:14px;background:#EAF5EF;color:var(--green);border-radius:99px;padding:5px 14px;font-weight:700;font-size:13px}
-  /* ---- reference ---- */
-  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 6px}
-  .tab{font:inherit;font-size:13px;border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;cursor:pointer;color:var(--ink2)}
-  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  table.ref{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px}
-  table.ref th,table.ref td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-  table.ref th{background:var(--paper2);font-weight:700;font-size:12px;letter-spacing:.03em}
-  table.ref tr:last-child td{border-bottom:none}
-  table.ref td:first-child{font-weight:700;white-space:nowrap}
-  .refnote{font-size:12px;color:var(--ink2);line-height:1.6;margin-top:10px;background:var(--paper2);border-radius:10px;padding:12px 14px}
-  /* ---- roleplay ---- */
-  .chat{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
-  .chat-head{padding:14px 16px;border-bottom:1px solid var(--line);background:var(--paper2)}
-  .chat-head .who{font-weight:800;font-size:15px}
-  .chat-head .goal{font-size:12px;color:var(--ink2);margin-top:3px;line-height:1.5}
-  .msgs{padding:16px;display:flex;flex-direction:column;gap:12px;max-height:46vh;overflow-y:auto}
-  .msg{max-width:84%;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.55;white-space:pre-wrap}
-  .msg.cust{align-self:flex-start;background:var(--paper2);border:1px solid var(--line);border-bottom-left-radius:4px}
-  .msg.me{align-self:flex-end;background:var(--crimson);color:#fff;border-bottom-right-radius:4px}
-  .msg.sys{align-self:center;font-size:12px;color:var(--ink2);background:none;font-style:italic}
-  .composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
-  .composer textarea{flex:1;font:inherit;font-size:14px;border:1.5px solid var(--line);border-radius:11px;padding:10px 12px;resize:none;height:54px}
-  .composer textarea:focus{outline:none;border-color:var(--crimson)}
-  .iconbtn{background:var(--crimson);color:#fff;border:none;border-radius:11px;width:54px;font-size:20px;cursor:pointer}
-  .iconbtn:disabled{opacity:.4}
-  .typing{font-size:13px;color:var(--ink2);font-style:italic}
-  /* feedback */
-  .fb{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-top:14px;padding:20px 18px}
-  .score-ring{display:flex;align-items:center;gap:16px}
-  .score-num{font-size:42px;font-weight:800;color:var(--crimson);line-height:1}
-  .score-num small{font-size:16px;color:var(--ink2);font-weight:600}
-  .fb h4{font-size:13px;letter-spacing:.08em;color:var(--crimson);margin:18px 0 6px;text-transform:uppercase}
-  .fb ul{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
-  .fb .model{background:var(--paper2);border-left:3px solid var(--gold);border-radius:0 8px 8px 0;padding:12px 14px;font-size:13.5px;line-height:1.65;white-space:pre-wrap}
-  .err{background:#FBECEC;border:1px solid var(--red-soft);color:var(--crimson-d);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;margin-top:10px}
-  .center{text-align:center}
-  .muted{color:var(--ink2);font-size:13px;line-height:1.6}
-  .lcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px;box-shadow:var(--shadow)}
-  .lmeta{font-size:11px;color:var(--ink2);letter-spacing:.04em;margin-bottom:5px}
-  .lq{font-size:15px;font-weight:700;line-height:1.5;margin-bottom:9px}
-  .lopts{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
-  .lopt{font-size:13.5px;line-height:1.4;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink2)}
-  .lopt.correct{border-color:var(--green);background:#EAF5EF;color:var(--ink);font-weight:700}
 </style>
+</head>
+
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+<noscript>
+  <div class="bg-amber-400 text-slate-900 text-sm font-bold p-3 text-center">JavaScript を有効にしてください。</div>
+</noscript>
+
+<!-- ================= HEADER ================= -->
+<header class="border-b border-slate-200 bg-white/85 backdrop-blur sticky top-0 z-50">
+  <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center shadow text-white text-lg">
+        <i class="ph-bold ph-pencil-line" aria-hidden="true"></i>
+      </div>
+      <h1 class="font-extrabold tracking-tight text-slate-900 flex items-center gap-2 truncate">
+        EngiFlow
+        <span id="phase-badge" class="hidden sm:inline text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-200 whitespace-nowrap">Phase 1</span>
+      </h1>
+    </div>
+
+    <nav aria-label="メインナビゲーション" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto max-w-full">
+      <button type="button" data-action="nav" data-view="dashboard" id="nav-dashboard" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition"><i class="ph-bold ph-squares-four mr-1" aria-hidden="true"></i>ホーム</button>
+      <button type="button" data-action="nav" data-view="writing"   id="nav-writing"   class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition"><i class="ph-bold ph-pen-nib mr-1" aria-hidden="true"></i>本日の3問</button>
+      <button type="button" data-action="nav" data-view="review"    id="nav-review"    class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition"><i class="ph-bold ph-check-circle mr-1" aria-hidden="true"></i>添削結果</button>
+      <button type="button" data-action="nav" data-view="bank"      id="nav-bank"      class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition"><i class="ph-bold ph-cards mr-1" aria-hidden="true"></i>表現バンク (<span id="bank-count-badge">0</span>)</button>
+      <button type="button" data-action="nav" data-view="history"   id="nav-history"   class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition"><i class="ph-bold ph-clock-counter-clockwise mr-1" aria-hidden="true"></i>学習履歴</button>
+      <button type="button" data-action="nav" data-view="settings"  id="nav-settings"  class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition" title="AI添削の設定"><i class="ph-bold ph-gear" aria-hidden="true"></i><span class="sr-only">設定</span></button>
+    </nav>
+  </div>
+</header>
+
+<main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
+
+<!-- ================= DASHBOARD ================= -->
+<section id="view-dashboard" class="space-y-6">
+  <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-sm space-y-4">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+      <span id="plan-status">3か月集中プラン</span>
+    </div>
+
+    <h2 class="text-2xl md:text-4xl font-extrabold text-slate-900 tracking-tight leading-snug" id="hero-title">
+      頭の中の「直訳日本語」を<br class="hidden sm:inline">ネイティブの自然な言い回しへ
+    </h2>
+    <p class="text-slate-600 text-base md:text-lg" id="hero-sub">
+      本日は<strong class="text-indigo-700">自由英作文1問＋和文英訳2問</strong>。文の長さはランダムに選ばれます。
+    </p>
+
+    <div class="pt-1 flex flex-wrap gap-3">
+      <button type="button" data-action="start-task" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold shadow-lg shadow-indigo-600/25 transition flex items-center gap-2">
+        <i class="ph-bold ph-play" aria-hidden="true"></i> <span id="start-label">本日のタスクを開始する</span>
+      </button>
+      <button type="button" data-action="nav" data-view="history" class="px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-base font-semibold border border-slate-300 transition flex items-center gap-2">
+        <i class="ph-bold ph-clock-counter-clockwise" aria-hidden="true"></i> 学習履歴を見る
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs text-slate-500 font-bold">連続学習ストリーク</div>
+      <div class="text-3xl font-extrabold text-slate-900 mt-1"><span id="stat-streak">0</span><span class="text-sm font-medium text-slate-400 ml-1">日</span></div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs text-slate-500 font-bold">累計 解答数</div>
+      <div class="text-3xl font-extrabold text-indigo-600 mt-1"><span id="stat-total">0</span><span class="text-sm font-medium text-slate-400 ml-1">問</span></div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs text-slate-500 font-bold">直近10問の平均</div>
+      <div class="text-3xl font-extrabold text-emerald-600 mt-1"><span id="stat-avg">–</span><span class="text-sm font-medium text-slate-400 ml-1">点</span></div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs text-slate-500 font-bold">要復習 (SRS)</div>
+      <div class="text-3xl font-extrabold text-amber-600 mt-1"><span id="stat-recall">0</span><span class="text-sm font-medium text-slate-400 ml-1">語</span></div>
+    </div>
+  </div>
+
+  <!-- 単元カバレッジ -->
+  <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+    <div class="flex items-start justify-between gap-4 flex-wrap">
+      <h3 class="font-extrabold text-slate-900 flex items-center gap-2 text-lg">
+        <i class="ph-bold ph-list-checks text-indigo-600" aria-hidden="true"></i> 単元別の習得状況
+      </h3>
+      <p class="text-xs text-slate-500 max-w-md">出題は<strong class="text-slate-700">未習の単元</strong>から順に、次に<strong class="text-slate-700">平均点の低い単元</strong>を優先して選ばれます。</p>
+    </div>
+    <div id="unit-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+  </div>
+
+  <!-- Roadmap -->
+  <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+    <div class="flex items-start justify-between gap-4 flex-wrap">
+      <h3 class="font-extrabold text-slate-900 flex items-center gap-2 text-lg">
+        <i class="ph-bold ph-chart-line-up text-indigo-600" aria-hidden="true"></i> ロードマップ
+      </h3>
+      <p class="text-xs text-slate-500 max-w-md">
+        期間ではなく<strong class="text-slate-700">解答の完成度</strong>で進みます。条件を満たせば1か月待たずに次のフェーズへ進めます。
+      </p>
+    </div>
+
+    <div id="unlock-panel" class="hidden rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="font-extrabold text-emerald-800 text-base">次のフェーズの条件を達成しました</div>
+        <div class="text-xs text-emerald-700 mt-0.5" id="unlock-detail"></div>
+      </div>
+      <button type="button" data-action="advance" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition">
+        次のフェーズへ進む
+      </button>
+    </div>
+
+    <div id="roadmap-list" class="space-y-3"></div>
+  </div>
+</section>
+
+<!-- ================= WRITING ================= -->
+<section id="view-writing" class="hidden space-y-6">
+  <div class="bg-white border border-slate-200 rounded-2xl p-5 md:p-6 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-3 py-1 rounded-lg text-xs font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200" id="task-day-badge">本日のタスク</span>
+        <span class="text-xs text-slate-500">解答済み <strong class="text-slate-800" id="answered-count">0</strong> / <strong class="text-slate-800" id="total-count">3</strong></span>
+      </div>
+      <div class="flex items-center gap-2 bg-slate-50 px-3.5 py-1.5 rounded-xl border border-slate-200 font-mono text-base font-bold">
+        <i class="ph-bold ph-timer text-amber-500" aria-hidden="true"></i>
+        <span id="timer-display" class="text-slate-700" role="timer">00:00</span>
+      </div>
+    </div>
+    <div class="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div id="progress-bar" class="h-full bg-indigo-500 transition-all" style="width:0%"></div>
+    </div>
+    <p id="timer-note" class="hidden mt-3 text-sm font-bold text-rose-600">時間の目安を過ぎました。途中まででも提出して添削を受けましょう。</p>
+  </div>
+
+  <div id="question-list" class="space-y-6"></div>
+
+  <p id="submit-error" class="hidden text-sm font-bold text-rose-600" role="alert">少なくとも1問は入力してください。</p>
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <button type="button" data-action="load-sample" class="text-sm text-indigo-600 hover:text-indigo-800 underline underline-offset-4 font-medium">
+      ※ 動作テスト用のサンプル解答を入れる
+    </button>
+    <button type="button" data-action="submit" id="submit-btn" class="px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-base font-bold shadow-lg shadow-indigo-600/25 transition flex items-center gap-2">
+      <i class="ph-bold ph-paper-plane-right" aria-hidden="true"></i> 採点・添削する
+    </button>
+  </div>
+  <p class="text-xs text-slate-400 text-right">ショートカット: Ctrl（⌘）+ Enter</p>
+</section>
+
+<!-- ================= REVIEW ================= -->
+<section id="view-review" class="hidden space-y-6">
+  <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-1">添削完了・分析レポート</div>
+      <h2 class="text-xl font-extrabold text-slate-900" id="review-title">本日の結果</h2>
+      <p class="text-xs text-slate-500 mt-1" id="review-mode-note"></p>
+      <details class="mt-2 group">
+        <summary class="cursor-pointer text-xs font-bold text-indigo-600 hover:text-indigo-800">採点基準について</summary>
+        <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600 space-y-2">
+          <p>TOEFLライティングの採点基準を参考に、4観点を各0〜5のバンドで評価し、重み付けして100点に換算しています。</p>
+          <table class="w-full text-left">
+            <thead><tr class="text-slate-400"><th class="pb-1">観点</th><th class="pb-1">重み</th><th class="pb-1">見ているもの</th></tr></thead>
+            <tbody>
+              <tr><td class="pr-3 font-bold text-slate-700">課題達成</td><td class="pr-3">30%</td><td>要件をすべて満たし、具体的に書けているか</td></tr>
+              <tr><td class="pr-3 font-bold text-slate-700">文法・語法</td><td class="pr-3">30%</td><td>時制・語法・冠詞などの正確さ</td></tr>
+              <tr><td class="pr-3 font-bold text-slate-700">語彙・自然さ</td><td class="pr-3">25%</td><td>直訳を脱し、場面に合う自然な表現か</td></tr>
+              <tr><td class="pr-3 font-bold text-slate-700">構成・トーン</td><td class="pr-3">15%</td><td>流れの分かりやすさと相手に合った丁寧さ</td></tr>
+            </tbody>
+          </table>
+          <p>TOEFLと同様、解答は<strong>制限時間内の初稿</strong>として扱い、意味の伝達を妨げない軽微な誤りは大きく減点しません。一方、日本語の直訳になっている箇所は「語彙・自然さ」で厳しく見ます。</p>
+          <p class="text-slate-400">※ APIキー未登録時の簡易採点は、キー表現の一致・語数・体裁のみで算出しており、文法と自然さは判定していません。</p>
+        </div>
+      </details>
+    </div>
+    <div class="sm:text-right shrink-0">
+      <div class="text-xs text-slate-500 font-bold">セット平均スコア</div>
+      <div class="text-4xl font-extrabold text-emerald-600"><span id="review-score">–</span><span class="text-base text-slate-400 font-medium"> / 100</span></div>
+    </div>
+  </div>
+
+  <div id="review-list" class="space-y-6"></div>
+
+  <div class="bg-gradient-to-r from-indigo-50 to-violet-50 border-2 border-indigo-200 rounded-2xl p-6 text-center space-y-3">
+    <h3 class="font-extrabold text-slate-900 text-lg">まだ学べます</h3>
+    <p class="text-sm text-slate-600">追加で3問（自由英作文1＋和文英訳2）を出題します。回数の上限はありません。</p>
+    <button type="button" data-action="more" class="px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold shadow-lg shadow-indigo-600/25 transition inline-flex items-center gap-2">
+      <i class="ph-bold ph-plus-circle" aria-hidden="true"></i> もっと学ぶ（＋3問）
+    </button>
+    <p class="text-xs text-slate-500">本日はこれまでに <strong id="today-rounds">1</strong> セット出題しています</p>
+  </div>
+</section>
+
+<!-- ================= BANK ================= -->
+<section id="view-bank" class="hidden space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+        <i class="ph-bold ph-cards text-indigo-600" aria-hidden="true"></i> マイ表現バンク
+      </h2>
+      <p class="text-sm text-slate-500 mt-1">添削から抽出されたフレーズとSRS復習ステータス</p>
+    </div>
+    <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 overflow-x-auto shadow-sm">
+      <button type="button" data-action="filter" data-cat="all"      class="bank-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">すべて (<span data-count="all">0</span>)</button>
+      <button type="button" data-action="filter" data-cat="recall"   class="bank-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">🧠 想起不足 (<span data-count="recall">0</span>)</button>
+      <button type="button" data-action="filter" data-cat="new"      class="bank-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">⚡ 新規 (<span data-count="new">0</span>)</button>
+      <button type="button" data-action="filter" data-cat="mastered" class="bank-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">✅ 定着 (<span data-count="mastered">0</span>)</button>
+    </div>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="bank-list"></div>
+  <p id="bank-empty" class="hidden text-sm text-slate-500 text-center py-10">この分類のフレーズはまだありません。</p>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section id="view-history" class="hidden space-y-6">
+  <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+    <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+      <i class="ph-bold ph-clock-counter-clockwise text-indigo-600" aria-hidden="true"></i> 学習履歴
+    </h2>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="sm:col-span-1">
+        <label for="history-date" class="block text-xs font-bold text-slate-500 mb-1">日付を選択</label>
+        <select id="history-date" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-base font-semibold text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"></select>
+      </div>
+      <div class="sm:col-span-1">
+        <label for="history-type" class="block text-xs font-bold text-slate-500 mb-1">問題タイプ</label>
+        <select id="history-type" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-base font-semibold text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+          <option value="all">すべて</option>
+          <option value="free">自由英作文</option>
+          <option value="translate">和文英訳</option>
+        </select>
+      </div>
+      <div class="sm:col-span-1">
+        <label for="history-keyword" class="block text-xs font-bold text-slate-500 mb-1">キーワード検索</label>
+        <input id="history-keyword" type="search" placeholder="例: split / 立ち寄る" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-base text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+      </div>
+    </div>
+
+    <div id="history-summary" class="text-sm text-slate-600 border-t border-slate-100 pt-3"></div>
+  </div>
+
+  <div id="history-body" class="space-y-6"></div>
+  <p id="history-empty" class="hidden text-sm text-slate-500 text-center py-10">該当する学習記録がありません。</p>
+
+  <div class="text-right">
+    <button type="button" data-action="reset" class="text-xs text-slate-400 hover:text-rose-600 underline underline-offset-4">保存データを初期化する</button>
+  </div>
+</section>
+
+<!-- ================= SETTINGS ================= -->
+<section id="view-settings" class="hidden space-y-6">
+  <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-sm space-y-6">
+    <div>
+      <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+        <i class="ph-bold ph-sparkle text-indigo-600" aria-hidden="true"></i> AI添削の設定
+      </h2>
+      <p class="text-sm text-slate-500 mt-1">APIキーを登録すると、簡易採点ではなく Claude による本格的な添削になります。</p>
+    </div>
+
+    <div id="ai-status" class="rounded-xl border p-4 text-sm font-bold"></div>
+
+    <div class="space-y-2">
+      <label for="api-key" class="block text-sm font-extrabold text-slate-700">Anthropic APIキー</label>
+      <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."
+        class="w-full bg-white border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-4 py-3 font-mono text-base text-slate-900 focus:outline-none transition">
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button type="button" data-action="save-key" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">保存する</button>
+        <button type="button" data-action="test-key" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold border border-slate-300 transition">接続テスト</button>
+        <button type="button" data-action="clear-key" class="px-5 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 text-sm font-bold border border-rose-200 transition">キーを削除</button>
+      </div>
+      <p id="key-msg" class="text-sm font-bold pt-1"></p>
+    </div>
+
+    <div class="space-y-2">
+      <label for="api-model" class="block text-sm font-extrabold text-slate-700">使用モデル</label>
+      <select id="api-model" class="w-full bg-white border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-4 py-3 text-base font-semibold text-slate-900 focus:outline-none transition"></select>
+      <p class="text-xs text-slate-500">1問あたりの目安: Sonnet 5 で約0.8円、Haiku 4.5 で約0.4円（実際の料金は文章量で変わります）。</p>
+    </div>
+
+    <div class="rounded-xl border-2 border-amber-200 bg-amber-50 p-4 space-y-2">
+      <p class="font-extrabold text-amber-900 text-sm flex items-center gap-2"><i class="ph-bold ph-warning" aria-hidden="true"></i> キーの扱いについて</p>
+      <ul class="text-sm text-amber-900 space-y-1 list-disc list-inside">
+        <li>キーは<strong>このブラウザ内にのみ</strong>保存されます。HTMLファイルにもGitHubにも書き込まれません。</li>
+        <li>共用パソコンでは使用後に「キーを削除」を押してください。</li>
+        <li>キーをファイルに直接書き込むのは絶対に避けてください。公開すると第三者に使われ、請求はあなたに来ます。</li>
+        <li>使いすぎが不安な場合は、Anthropicのコンソールで利用上限額を設定できます。</li>
+      </ul>
+    </div>
+
+    <div class="border-t-2 border-slate-100 pt-6 space-y-4">
+      <div>
+        <h3 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="ph-bold ph-stack-plus text-indigo-600" aria-hidden="true"></i> 問題の補充
+        </h3>
+        <p class="text-sm text-slate-500 mt-1">収録問題を使い切りそうになったら、AIが自動でまとめて作ります。</p>
+      </div>
+      <div id="gen-status" class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700"></div>
+      <label class="flex items-center gap-3 cursor-pointer">
+        <input id="gen-toggle" type="checkbox" class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+        <span class="text-sm font-bold text-slate-700">残りが2セットを切ったら自動で補充する</span>
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-action="gen-now" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold border border-slate-300 transition">今すぐ7問追加する</button>
+      </div>
+      <p id="gen-msg" class="text-sm font-bold"></p>
+      <p class="text-xs text-slate-500">1回の生成で自由英作文2問＋和文英訳5問（約2〜3セット分）をまとめて作り、端末に保存します。APIの呼び出しは1回だけです。</p>
+    </div>
+
+    <div class="border-t-2 border-slate-100 pt-6 space-y-4">
+      <div>
+        <h3 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="ph-bold ph-arrows-clockwise text-indigo-600" aria-hidden="true"></i> 端末間の同期
+        </h3>
+        <p class="text-sm text-slate-500 mt-1">パソコンとスマホで学習履歴・表現バンク・進捗を共有します。</p>
+      </div>
+
+      <div id="sync-status" class="rounded-xl border p-4 text-sm font-bold"></div>
+
+      <div class="space-y-2">
+        <label for="gh-token" class="block text-sm font-extrabold text-slate-700">GitHubトークン（Gist権限のみ）</label>
+        <input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_... / github_pat_..."
+          class="w-full bg-white border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-4 py-3 font-mono text-base text-slate-900 focus:outline-none transition">
+        <label for="gist-id" class="block text-sm font-extrabold text-slate-700 pt-2">Gist ID</label>
+        <input id="gist-id" type="text" autocomplete="off" spellcheck="false" placeholder="初回同期時に自動で作成されます"
+          class="w-full bg-white border-2 border-slate-200 focus:border-indigo-500 rounded-xl px-4 py-3 font-mono text-base text-slate-900 focus:outline-none transition">
+        <p class="text-xs text-slate-500">2台目以降は、1台目で作られたこのIDを同じトークンと一緒に入力してください。</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" data-action="sync-save" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">保存</button>
+          <button type="button" data-action="sync-now" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold border border-slate-300 transition">今すぐ同期</button>
+          <button type="button" data-action="sync-clear" class="px-5 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 text-sm font-bold border border-rose-200 transition">同期を解除</button>
+        </div>
+        <p id="sync-msg" class="text-sm font-bold pt-1"></p>
+      </div>
+
+      <div class="rounded-xl border-2 border-amber-200 bg-amber-50 p-4 space-y-1">
+        <p class="font-extrabold text-amber-900 text-sm flex items-center gap-2"><i class="ph-bold ph-warning" aria-hidden="true"></i> トークンの権限は最小限に</p>
+        <ul class="text-sm text-amber-900 space-y-1 list-disc list-inside">
+          <li>権限は <strong>Gist のみ</strong>に絞ってください。リポジトリ権限は不要です。</li>
+          <li>作成する Gist は <strong>Secret</strong>（非公開）です。学習履歴が公開されることはありません。</li>
+          <li>APIキーと学習データは別管理です。<strong>APIキーは同期されません</strong>（端末ごとに入力してください）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="border-t-2 border-slate-100 pt-6 space-y-3">
+      <div>
+        <h3 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="ph-bold ph-floppy-disk text-indigo-600" aria-hidden="true"></i> バックアップ（手動）
+        </h3>
+        <p class="text-sm text-slate-500 mt-1">トークンを使わずに移したいときは、ファイルで受け渡しできます。</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-action="export" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold border border-slate-300 transition">データを書き出す</button>
+        <label class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold border border-slate-300 transition cursor-pointer">
+          ファイルから読み込む
+          <input id="import-file" type="file" accept="application/json,.json" class="hidden">
+        </label>
+      </div>
+      <p id="io-msg" class="text-sm font-bold"></p>
+      <p class="text-xs text-slate-500">読み込みは<strong>上書きではなく統合</strong>です。両方の記録が残ります。</p>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 space-y-1">
+      <p class="font-extrabold text-slate-700">キーの取得方法</p>
+      <p>Anthropic Console（platform.claude.com）でアカウントを作り、API Keys から新規作成します。新規登録時は無料クレジットが付きます。</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="border-t border-slate-200 bg-white/60 py-6 text-center text-xs text-slate-400">
+  EngiFlow — 学習データはこのブラウザ内にのみ保存されます
+</footer>
 
 <script>
-(function(){
-  "use strict";
-  const $ = id => document.getElementById(id);
-  const app = $("app");
+(function () {
+  'use strict';
 
-  /* ============================ 進捗・帯ランク ============================ */
-  const RANKS = [
-    {min:0,    name:"白帯 九級", c:"#BFB6A4"},
-    {min:50,   name:"白帯 八級", c:"#A99E89"},
-    {min:120,  name:"黄帯 七級", c:"#D8A93B"},
-    {min:220,  name:"黄帯 六級", c:"#C8902B"},
-    {min:340,  name:"橙帯 五級", c:"#D2742B"},
-    {min:480,  name:"緑帯 四級", c:"#3E8E5E"},
-    {min:660,  name:"青帯 三級", c:"#2F6E9E"},
-    {min:880,  name:"茶帯 二級", c:"#7A4A28"},
-    {min:1150, name:"茶帯 一級", c:"#5E3A20"},
-    {min:1500, name:"黒帯 初段", c:"#2A2420"},
-    {min:1950, name:"黒帯 弐段", c:"#1A1512"},
-    {min:2500, name:"免許皆伝",  c:"#C8102E"}
+  /* ============ utilities ============ */
+  var $  = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function todayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function jpDate(key) {
+    var p = key.split('-');
+    var w = ['日','月','火','水','木','金','土'][new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+    return p[0] + '年' + (+p[1]) + '月' + (+p[2]) + '日（' + w + '）';
+  }
+  function hashStr(s) { var h = 0, i; for (i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h); }
+
+  /* ============ constants ============ */
+  var STORAGE_KEY = 'engiflow:v3';
+  var VIEWS = ['dashboard', 'writing', 'review', 'bank', 'history', 'settings'];
+  var CAT_LABEL = { 'new': '⚡ 新規知識', recall: '🧠 想起不足', mastered: '✅ 定着済み' };
+  var LEN_LABEL = { short: '短文', medium: '標準', long: '長文' };
+  var LEN_RANGE = { short: [5, 16], medium: [12, 28], long: [22, 50] };
+
+  var PHASES = [
+    { id: 1, name: '瞬発力と日常表現・句動詞の血肉化', desc: '日常チャット / Phrasal Verbs / 直訳脱却', need: 9,  avg: 78 },
+    { id: 2, name: '論理構成とTOEFL形式適応',         desc: 'TOEFL Email / Academic Discussion 基礎', need: 12, avg: 82 },
+    { id: 3, name: '高度なトーン調整と総合完成',       desc: 'Register切り替え / タイムアタック / 洗練リライト', need: 15, avg: 85 }
   ];
-  let state = { pts:0, answered:0, correct:0 };
 
-  async function loadState(){
-    try{
-      const r = await window.storage.get("dojo_state");
-      if(r && r.value) state = Object.assign(state, JSON.parse(r.value));
-    }catch(e){ /* 初回 or storage非対応 → セッション内のみ保持 */ }
-  }
-  async function saveState(){
-    try{ await window.storage.set("dojo_state", JSON.stringify(state)); }catch(e){}
-  }
-  function rankOf(p){
-    let cur=RANKS[0], idx=0;
-    for(let i=0;i<RANKS.length;i++){ if(p>=RANKS[i].min){cur=RANKS[i];idx=i;} }
-    const next = RANKS[idx+1] || null;
-    return {cur, next, idx};
-  }
+  /* ============ 問題プール ============ */
+  var FREE_POOL = [
+    { id:'f1', cat:'schedule', len:'medium', genre:'日常グループチャット', title:'週末のドライブ旅行について、友人グループに送るメッセージ',
+      reqs:[
+        { text:'予定通り今週の土曜日に出発しようと思っているが、みんなまだ都合は大丈夫か確認する。', keys:[['still good','still work','still ok','still fine']] },
+        { text:'車は出すので、ガソリン代と高速代だけみんなで割り勘にしてほしいと伝える。', keys:[['split','chip in','share the']] },
+        { text:'途中で寄りたい場所やカフェがあれば、今日中に教えてほしいと依頼する。', keys:[['stop by','swing by','drop by'],['let me know']] }
+      ],
+      casual:"Hey guys! I'm planning to head out this Saturday as scheduled. Is everyone still good to go? I can drive, so would you mind splitting the gas and tolls? Also, if there's any spot or cafe you'd like to stop by, let me know by tonight!",
+      formal:"Hi all, I would like to confirm our departure scheduled for this Saturday. Please let me know if your availability remains unchanged. I will provide the vehicle, so I would appreciate it if we could share the fuel and toll expenses equally. Please send me any destination preferences by the end of the day.",
+      vocab:[{p:'head out', m:'出発する・出かける'},{p:'split the gas / tolls', m:'ガソリン代・高速代を割り勘にする'},{p:'stop by / swing by', m:'ふらっと立ち寄る'}] },
 
-  /* ============================ クイズ問題 ============================
-     ※料金・特典は2026年6月時点。店頭の最新資料で必ず最終確認すること。
-     ※c が数値=単一正解 / c が配列=複数正解。lv:"難"=計算など / "複数"=複数選択。p=獲得pt。
-     ※問題は QUIZZES に追記すれば自由に増やせる。                       */
-  const QUIZZES = {
-    "料金プラン":[
-      {q:"ahamoの基本データ量と月額の目安は？", a:["30GB / 約2,970円","20GB / 約2,200円","無制限 / 約7,000円","50GB / 約4,500円"], c:0,
-       e:"ahamoは<b>30GB・月約2,970円</b>。5分以内の国内通話無料込み、申込みはオンライン専用。"},
-      {q:"ahamoの『大盛りオプション』を付けるとどうなる？", a:["+1,980円で+80GB、計110GBに増える","データが無制限になる","通話が無料になる","料金が半額になる"], c:0,
-       e:"大盛りオプションは<b>+1,980円で+80GB（合計110GB・約4,950円）</b>。大容量を安く使いたい人に。"},
-      {q:"ahamoの通話の扱いとして正しいものは？", a:["5分以内の国内通話が無料、超過分は有料（24時間かけ放題は+1,100円）","すべての通話が無料","通話はすべて有料","家族間のみ無料"], c:0,
-       e:"ahamoは<b>5分無料込み</b>。長電話する人は<b>+1,100円の24時間かけ放題</b>を案内する。"},
-      {q:"ahamoの申込み窓口について正しいものは？", a:["オンライン専用。店頭では手続きサポートが中心","店頭契約のみ","電話受付のみ","コンビニ専用"], c:0,
-       e:"ahamoは<b>オンライン専用プラン</b>。店頭ではサポート（設定・初期手続きの補助）を行う。"},
-      {q:"ahamoの海外利用について正しいものは？", a:["追加料金なしで海外でもデータ通信が使える（一定容量・日数の範囲）","海外では一切使えない","別途定額契約が必須","通話のみ可能"], c:0,
-       e:"ahamoは<b>海外データ通信が追加料金なし</b>で使える（容量・日数の上限あり）。海外出張・旅行が多い人に刺さる。"},
-      {q:"ahamoで30GBを使い切った後はどうなる？", a:["速度が最大1Mbpsに制限される（一定速度では使える）","完全に通信が止まる","自動で課金され続ける","翌月まで一切使えない"], c:0,
-       e:"ahamoは超過後も<b>最大1Mbps</b>で使える。動画もある程度見られる速度で、超過時の不安を和らげられる。"},
-      {q:"他社（au/povo等）からahamoへ乗り換えたい場合は？", a:["MNPで番号そのまま乗り換えできる","新しい番号になる","乗り換えは不可","解約してから2週間待つ"], c:0,
-       e:"<b>MNPで番号そのまま</b>乗り換え可能。既存ドコモ回線からの変更もできる。"},
-      {q:"ドコモ miniのデータ量と注意点は？", a:["〜4GBの小容量。みんなドコモ割・長期利用割は対象外","無制限。全割引対象","30GB。家族割対象","20GB。DAZN付き"], c:0,
-       e:"miniは<b>〜4GBの小容量</b>で、<b>みんなドコモ割・長期利用割は対象外</b>。家族間通話無料も付かない。"},
-      {q:"ドコモ miniは割引を使うと最安いくらまで下がる？", a:["光セット割等で880円〜","2,970円が下限","無料になる","下がらない"], c:0,
-       e:"miniは<b>光セット割等で880円〜</b>。Wi-Fi中心の少データ・単身者に向く。"},
-      {q:"ドコモ miniが向いているのはどんな顧客？", a:["自宅Wi-Fi中心でデータをあまり使わない人","動画を外で見まくる人","家族で大容量を使う人","DAZNを見たい人"], c:0,
-       e:"miniは<b>少データ・Wi-Fi中心・単身</b>の人向け。使い方を聞いて合えば固定費を大きく下げられる。"},
-      {q:"ポイ活20のデータ量・割引後料金・還元上限は？", a:["20GB / 割引後約4,818円 / 還元上限2,500pt","無制限 / 5,148円 / 5,000pt","30GB / 2,970円 / なし","4GB / 880円 / 1,000pt"], c:0,
-       e:"ポイ活20は<b>20GB</b>、基本7,898円→割引後約4,818円、<b>還元上限は月2,500pt</b>。中容量でポイ活したい人に。"},
-      {q:"ドコモ MAXの料金体系として正しいものは？", a:["従量制（3段階）で、1GB以下5,698円〜無制限8,448円","完全定額8,448円固定","無制限で2,970円","データ量で青天井に上がる"], c:0,
-       e:"MAXは<b>使った量で3段階に変動</b>。あまり使わない月は安く、無制限も可能。"},
-      {q:"ドコモ MAX（無制限）を全割引フル適用したときの月額は？", a:["5,148円","8,448円","2,948円","6,028円"], c:0,
-       e:"みんなドコモ割・光セット割・dカードお支払割・長期利用割・でんきセット割で<b>5,148円</b>。条件はセットで説明。"},
-      {q:"ドコモ MAXの『選べる特典』とは？", a:["DAZN・NBA・Lemino・dアニメから2つを追加料金なしで選べる","全サブスクが無料","Netflixが見放題","新規のみ対象"], c:0,
-       e:"<b>4サービスから2つ</b>を追加料金なしで利用可能。DAZN見放題やAmazonプライム割引も訴求材料。"},
-      {q:"ドコモ MAXに標準で付く映像特典は？", a:["DAZN for docomoが見放題","Netflixプレミアム","ディズニープラス","U-NEXT"], c:0,
-       e:"MAXは<b>DAZN見放題</b>が付帯（単体なら月4,200円相当）。スポーツ好きの強力な決め手。"},
-      {q:"ドコモ MAXの海外データ特典は？", a:["海外データ最大30GB（15日まで）が追加料金なし","海外では使えない","海外通話が無料","容量無制限で海外利用可"], c:0,
-       e:"MAXは<b>海外データ最大30GB・15日まで追加料金なし</b>。海外利用が多い層に効く。"},
-      {q:"ドコモ MAXが向いているのはどんな顧客？", a:["データ無制限とDAZN等の特典が欲しく、家族でドコモを使う人","Wi-Fi中心で全く外で使わない人","とにかく最安にしたい人","海外に行かずサブスクも不要な人"], c:0,
-       e:"MAXは<b>無制限＋特典＋家族割</b>がハマる人向け。割引フル適用で単価も高すぎず抑えられる。"},
-      {q:"ドコモ ポイ活 MAXの実質月額と還元上限は？", a:["実質約2,948円 / 還元上限5,000pt","実質5,148円 / 上限2,500pt","実質8,448円 / 上限なし","実質2,970円 / 上限1,000pt"], c:0,
-       e:"基本11,748円→割引後8,448円→還元（上限5,000pt）で<b>実質約2,948円</b>。dカードGOLD/PLATINUM・決済額が多い人向け。"},
-      {q:"ポイ活 MAXと通常のドコモ MAXの主な違いは？", a:["ポイ活はポイント還元に特化し基本料が高い。還元を使いこなせる人向け","データ量が違う","ポイ活は通話無料","違いはない"], c:0,
-       e:"両方とも無制限だが、<b>ポイ活MAXは還元特化で基本料が高い</b>。決済額が少ない人は還元上限に届かず損になりやすい。"},
-      {q:"2025年6月の改定で新規受付を終了したプランは？", a:["eximo・irumo","ahamo・povo","MAX・mini","ギガホ・ギガライト"], c:0,
-       e:"<b>eximo・irumoは2025年6月4日で新規終了</b>。契約中は継続できるが、新プランに変えると戻せない。"},
-      {q:"旧irumoの料金体系として正しいものは？", a:["0.5GB／3GB／6GB／9GBの段階制（継続利用者が多い）","無制限のみ","30GB定額のみ","データ量を選べない"], c:0,
-       e:"旧irumoは<b>0.5/3/6/9GBの段階制</b>。既存顧客に多く、案内時に現プランとして頻出。光セット割が効く。"},
-      {q:"旧プラン（eximo/irumo）契約者への正しい案内は？", a:["手続きしなければ継続できるが、新プランに変えると元には戻せない","自動で新プランに変わる","もう使えない","必ず変更が必要"], c:0,
-       e:"<b>継続可・ただし変更後は不可逆</b>。メリット/デメリットを比較し、本人に選んでもらう。"},
-      {q:"【複数選択】データ『無制限』のプランをすべて選べ。", a:["ドコモ MAX","ドコモ ポイ活 MAX","ahamo","ポイ活20"], c:[0,1], lv:"複数", p:15,
-       e:"無制限は<b>MAXとポイ活MAX</b>。ahamoは30GB、ポイ活20は20GBの定量プラン。"},
-      {q:"家族間の国内通話が無料になるのは、どのプラン？", a:["ファミリー割引対象プラン（ドコモ MAX等）。ahamo・miniは対象外","全プラン無料","ahamoのみ無料","miniのみ無料"], c:0,
-       e:"家族間通話無料は<b>ファミリー割引対象プラン</b>の特典。<b>ahamo・miniは対象外</b>なので家族通話が多い人には要注意。"},
-      {q:"テザリング（スマホをWi-Fi代わりに使う機能）の料金は？", a:["追加料金なしで使える（プランのデータ量の範囲内）","別途月額が必要","ahamoのみ有料","使えない"], c:0,
-       e:"テザリングは<b>追加料金なし</b>。データ量はプランの容量を消費する。出先でPCを使う人に案内。"},
-      {q:"通話オプションの使い分けとして正しいものは？", a:["短い通話が多い→5分無料、長電話が多い→24時間かけ放題","常にかけ放題が得","常に5分無料が得","通話量は関係ない"], c:0,
-       e:"<b>『1回の長さ×回数』で出し分け</b>。短時間多回数なら5分無料、長電話なら24時間かけ放題。"},
-      {q:"プラン提案の“第一歩”として最も適切なのは？", a:["月のデータ量・通話の仕方・家族のドコモ回線数をヒアリングする","いきなり無制限を勧める","料金の安さだけ伝える","端末から決める"], c:0,
-       e:"<b>使い方のヒアリングが起点</b>。データ量・通話・家族構成が分かれば最適プランは自然に絞れる。"},
-      {q:"ahamoが向いているのはどんな顧客？", a:["月30GB前後で、シンプルさと安さを重視し自分で手続きできる人","データを全く使わない人","無制限とDAZNが欲しい人","対面で手厚いサポートが必須の人"], c:0,
-       e:"ahamoは<b>30GB前後・シンプル志向・オンライン操作に抵抗がない人</b>に最適。"},
-      {q:"『無制限は割高では？』と不安なMAX検討客への正しい説明は？", a:["従量制なので、使わない月は1GB以下5,698円〜と安く済む","必ず最高額になる","無制限はおすすめできない","定額なので変わらない"], c:0,
-       e:"MAXは<b>従量制</b>。使わない月は自動的に安くなるので『使い放題なのに無駄が出にくい』と伝える。"},
-      {q:"おおむね月30GB前後・特典不要・自分で手続きできる単身者に第一候補は？", a:["ahamo","ドコモ MAX","ポイ活 MAX","ドコモ mini"], c:0,
-       e:"30GB前後でシンプル重視なら<b>ahamo</b>が第一候補。特典や家族割が要るならMAX系へ。"}
-    ],
-    "割引・セット割":[
-      {q:"『みんなドコモ割』の最大割引額は？", a:["3回線以上で最大▲1,210円/月","▲550円/月","▲110円/月","▲2,200円/月"], c:0,
-       e:"ファミリー割引グループの回線数で変わり、<b>3回線以上で最大▲1,210円/月</b>。"},
-      {q:"『みんなドコモ割』、家族2回線の場合の割引額は？", a:["▲550円/月","▲1,210円/月","▲110円/月","0円"], c:0,
-       e:"<b>2回線は▲550円、3回線以上で▲1,210円</b>。回線数で額が変わる点を取り違えない。"},
-      {q:"ドコモ光／home 5Gセット割の割引額は？", a:["▲1,210円/月","▲110円/月","▲550円/月","▲220円/月"], c:0,
-       e:"光またはhome 5Gとのセットで<b>▲1,210円/月</b>。家族の対象回線ぶん効く。"},
-      {q:"dカードお支払割の最大割引額は？", a:["最大▲550円/月","▲1,210円/月","▲110円/月","▲2,000円/月"], c:0,
-       e:"dカード等で料金支払いを設定すると<b>最大▲550円/月</b>。カード案内と料金割引はセットで訴求。"},
-      {q:"ドコモでんきセット割の割引額は？", a:["▲110円/月","▲550円/月","▲1,210円/月","▲330円/月"], c:0,
-       e:"ドコモでんきとのセットで<b>▲110円/月</b>。額は小さいが固定費まとめの入口になる。"},
-      {q:"長期利用割の最大割引額は？", a:["最大▲220円/月","▲1,210円/月","▲550円/月","▲1,100円/月"], c:0,
-       e:"継続年数に応じて<b>最大▲220円/月</b>。miniは対象外。"},
-      {q:"【計算】MAX無制限8,448円に、みんなドコモ割▲1,210と光セット割▲1,210のみ適用すると？", a:["6,028円","5,148円","7,238円","6,688円"], c:0, lv:"難", p:15,
-       e:"8,448−1,210−1,210＝<b>6,028円</b>。"},
-      {q:"【計算】上記にdカードお支払割▲550も足すと？（みんな▲1,210・光▲1,210・dカード▲550）", a:["5,478円","6,028円","5,148円","5,698円"], c:0, lv:"難", p:15,
-       e:"8,448−1,210−1,210−550＝<b>5,478円</b>。dカード設定で更に▲550。"},
-      {q:"【計算】家族2回線（みんなドコモ割▲550）＋光セット割▲1,210をMAX無制限8,448円に適用すると？", a:["6,688円","6,028円","5,478円","7,238円"], c:0, lv:"難", p:15,
-       e:"8,448−550−1,210＝<b>6,688円</b>。回線数で割引額が変わる点に注意。"},
-      {q:"【計算】MAX無制限8,448円に全割引（▲1,210・▲1,210・▲550・▲220・▲110）を適用すると？", a:["5,148円","5,478円","5,258円","4,948円"], c:0, lv:"難", p:20,
-       e:"合計▲3,300で<b>5,148円</b>。これが『無制限5,148円』のカラクリ。"},
-      {q:"【計算】MAX無制限8,448円に、光セット割▲1,210だけ適用すると？", a:["7,238円","6,028円","8,448円","5,148円"], c:0, lv:"難", p:15,
-       e:"8,448−1,210＝<b>7,238円</b>。"},
-      {q:"【計算】MAX無制限8,448円に、みんな▲1,210・光▲1,210・dカード▲550・長期▲220を適用すると？", a:["5,258円","5,148円","5,478円","5,038円"], c:0, lv:"難", p:20,
-       e:"8,448−1,210−1,210−550−220＝<b>5,258円</b>。でんき▲110を足すと5,148円。"},
-      {q:"【計算】MAX無制限8,448円に、dカードお支払割▲550とでんきセット割▲110のみ適用すると？", a:["7,788円","7,238円","8,338円","6,688円"], c:0, lv:"難", p:15,
-       e:"8,448−550−110＝<b>7,788円</b>。"},
-      {q:"【複数選択】本体料金に『みんなドコモ割』の割引が入らないプランをすべて選べ。", a:["ahamo","ドコモ mini","ドコモ MAX","ポイ活 MAX"], c:[0,1], lv:"複数", p:15,
-       e:"<b>ahamoとmini</b>は本体料金へのみんなドコモ割が入らない。家族割狙いならMAX系を提案。"},
-      {q:"【複数選択】割引額が▲1,210円/月のものをすべて選べ。", a:["みんなドコモ割（3回線以上）","ドコモ光セット割","home 5Gセット割","ドコモでんきセット割"], c:[0,1,2], lv:"複数", p:15,
-       e:"▲1,210は<b>みんなドコモ割(3回線以上)・光セット割・home5Gセット割</b>。でんきは▲110。"},
-      {q:"【複数選択】ahamoに『付かない』割引をすべて選べ。", a:["みんなドコモ割の本体割引","ドコモ光セット割","長期利用割","端末購入時の5G WELCOME割"], c:[0,1,2], lv:"複数", p:20,
-       e:"ahamo本体は<b>みんなドコモ割・光セット割・長期利用割の対象外</b>。端末割の5G WELCOME割は端末購入時に対象になりうる。"},
-      {q:"みんなドコモ割の『回線カウント』について正しいものは？", a:["ahamoは回線数のカウント対象だが、ahamo本体には割引が付かない","ahamoは一切無関係","miniが最も割引が大きい","回線数は関係ない"], c:0,
-       e:"ahamoは<b>家族の回線数カウントには含まれる</b>が、ahamo自身の料金は割り引かれない。家族のMAX等の割引額に貢献する形。"},
-      {q:"みんなドコモ割の『家族』の範囲として正しいものは？", a:["離れて暮らす家族や三親等内など、一定範囲の家族が対象","同居家族のみ","夫婦のみ","他人でも可"], c:0,
-       e:"<b>離れて暮らす家族や三親等内</b>も対象になりうる。家族のドコモ利用を広く確認するのがコツ。"},
-      {q:"ドコモ光セット割は『誰の』回線に効く？", a:["同一ファミリー割引グループの対象回線ぶんに効く","契約者本人だけ","家族のうち1回線だけ","効かない"], c:0,
-       e:"光1契約で<b>家族の対象回線ぶん▲1,210</b>が効く。『家族全員ぶん安くなる』が刺さる訴求。"},
-      {q:"ドコモ光とahamoを組み合わせた場合のセット割は？", a:["ahamoはセット割の対象外（本体割引が付かない）","▲1,210円が効く","▲550円が効く","無制限になる"], c:0,
-       e:"<b>ahamoは光セット割の対象外</b>。光セット割を活かすならMAX/mini等を提案する。"},
-      {q:"dカードお支払割を受けるための条件は？", a:["dカード等で利用料金の支払いを設定する","現金払いにする","口座振替にする","特に条件はない"], c:0,
-       e:"<b>dカードでの支払い設定</b>が条件。カード案内が月額割引に直結する。"},
-      {q:"『割引』と『dポイント還元』の違いとして正しいものは？", a:["割引は月額が下がる、還元はポイントが付く。別々の“得”","同じ意味","還元の方が必ず大きい","割引はポイントで返ってくる"], c:0,
-       e:"<b>割引＝請求額が下がる／還元＝dポイントが貯まる</b>。両方を分けて説明すると“二重の得”が伝わる。"},
-      {q:"みんなドコモ割・光セット割・dカードお支払割の関係は？", a:["条件を満たせば併用できる（重ねて適用）","どれか1つしか使えない","併用は不可","2つまで"], c:0,
-       e:"これらは<b>併用可</b>。重ねるほど月額が下がるので、家族・ネット・カードをセットで提案する。"},
-      {q:"家族の回線数を最初に聞くのが重要な理由は？", a:["みんなドコモ割の割引額（▲550〜▲1,210）が回線数で変わるから","雑談のため","端末を売るため","関係ない"], c:0,
-       e:"回線数で<b>割引額が変わる</b>うえ、家族の追加契約・光セット割の提案にもつながる。ルート営業の基本動作。"},
-      {q:"ネット（光/home5G）を同時提案する料金的メリットは？", a:["セット割▲1,210が家族の対象回線ぶん効く","端末が無料になる","通話が無料になる","ポイントが倍になる"], c:0,
-       e:"<b>セット割▲1,210×家族回線</b>。回線とネットの同時提案が単価と満足度を同時に上げる王道。"},
-      {q:"若年層のお客様への割引案内として適切なのは？", a:["対象年齢限定の若年向け割引があれば確認して案内する","年齢は関係なく一律","若年層は割引対象外","必ず最上位プランを勧める"], c:0,
-       e:"<b>対象年齢限定の割引</b>が用意されることがある。対象なら必ず案内（最新の条件は社内資料で確認）。"},
-      {q:"でんき・ガスのセット割（▲110）の位置づけとして正しいのは？", a:["額は小さいが、固定費をまとめる“入口”として価値がある","最も割引額が大きい","料金プランより先に必ず売る","契約必須"], c:0,
-       e:"<b>固定費まとめの入口</b>。電気・ガスまで集約するとdポイントも貯まり、解約されにくい関係になる。"},
-      {q:"3回線の家族がそれぞれMAXに加入。1回線あたりのみんなドコモ割は？", a:["各回線に▲1,210円/月","家族で合計▲1,210円","1回線だけ▲1,210円","▲550円"], c:0,
-       e:"みんなドコモ割は<b>1回線あたり▲1,210円</b>（3回線以上）。回線ごとに効くので家族全体では大きな差になる。"},
-      {q:"割引を適用するために必要なことは？", a:["回線数・セット契約・カード設定などの条件を満たし登録すること","申込めば自動で全部付く","何もしなくてよい","店頭では登録できない"], c:0,
-       e:"割引は<b>条件の登録</b>が前提。フル適用には家族3回線以上・光・カード・長期・でんき等の条件が要る、とセットで説明する。"},
-      {q:"『無制限を一番安く』と言う家族3人・dカードあり・電気も検討中の顧客への筋のいい提案は？", a:["全員MAX＋光＋dカード支払い＋でんきで、各割引を重ねて単価を下げる","全員ahamoにする","1人だけ契約する","割引は案内しない"], c:0,
-       e:"<b>家族まとめてMAX＋光＋dカード＋でんき</b>で割引を重ねるのが最安ルート。Win-Winで解約もされにくい。"}
-    ],
-    "dカード":[
-      {q:"dカード GOLDの、ドコモの携帯・光料金に対する還元率は？", a:["10%","1%","5%","20%"], c:0,
-       e:"GOLDはドコモ料金の<b>10%還元</b>。月8,000円なら年約9,600pt、年会費（11,000円）の大半を回収できる。"},
-      {q:"dカード PLATINUMの、ドコモ料金に対する最大還元率は？", a:["最大20%","最大10%","最大5%","最大1%"], c:0,
-       e:"PLATINUMは<b>最大20%</b>。料金が高め・決済額が大きい人ほど効き、ポイ活プランとも好相性。"},
-      {q:"dカード GOLDの年会費（税込）は？", a:["11,000円","無料","550円","22,000円"], c:0,
-       e:"<b>年会費11,000円</b>。10%還元で回収できる目安を具体額で示すと心理的ハードルが下がる。"},
-      {q:"年会費が無料のdカードはどれ？", a:["dカード（一般カード）","dカード GOLD","dカード PLATINUM","すべて有料"], c:0,
-       e:"一般の<b>dカードは年会費無料</b>。まずは無料カードから案内し、料金が高い人にGOLDを提案する。"},
-      {q:"dカード（一般）の基本還元率は？", a:["1%（ドコモ料金も1%）","10%","0.5%","還元なし"], c:0,
-       e:"一般dカードは<b>1%還元</b>。GOLDにするとドコモ料金部分が10%に上がる、という差で訴求する。"},
-      {q:"dカードお支払割（最大▲550円）の対象となる支払い方法は？", a:["dカード等での料金支払い設定","現金払い","コンビニ払い","口座振替"], c:0,
-       e:"<b>dカード払いの設定</b>でお支払割▲550円。カード作成が毎月の料金割引に直結する。"},
-      {q:"dカード GOLDのケータイ補償について正しいものは？", a:["購入後3年間、最大10万円相当の補償が付く","補償はない","1年間のみ","端末代が無料になる"], c:0,
-       e:"GOLDは<b>購入後3年・最大10万円相当</b>のケータイ補償付き。高額端末ユーザーの安心材料（詳細は最新資料で確認）。"},
-      {q:"dカード GOLDの『年間ご利用額特典』とは？", a:["前年の利用額に応じてクーポン（例：100万円→11,000円相当）がもらえる","毎月現金が戻る","年会費が無料になる","還元率が20%になる"], c:0,
-       e:"GOLDは<b>年間利用額に応じたクーポン特典</b>（例：100万円利用で11,000円相当／200万円で22,000円相当）。年会費以上の価値になりうる。"},
-      {q:"dカード GOLDの付帯特典として正しいものは？", a:["国内主要空港のラウンジ利用や旅行保険が付く","ガソリンが無料","電気代が無料","新幹線が割引"], c:0,
-       e:"GOLDは<b>空港ラウンジ・国内外旅行保険</b>などが付帯。出張・旅行が多い人に響く。"},
-      {q:"dカードの入会条件として正しいものは？", a:["満18歳以上（高校生を除く）であること","20歳以上のみ","年齢制限なし","学生は不可"], c:0,
-       e:"<b>満18歳以上（高校生除く）</b>が条件。所定の審査がある。家族名義での申込みも案内できる。"},
-      {q:"dカードでの『iD』とは？", a:["dカードを使ったタッチ決済（電子マネー）","ポイントの名前","料金プラン","通信規格"], c:0,
-       e:"<b>iDはタッチ決済</b>。dカード/d払いと合わせてキャッシュレスを集約すると還元が貯まりやすい。"},
-      {q:"『d払い』と『dカード』の関係として正しいものは？", a:["d払いはコード決済、dカードはクレカ。d払いの支払い元にdカードを設定すると還元を重ねられる","同じもの","併用できない","dカードはd払い専用"], c:0,
-       e:"<b>d払いの支払い元をdカードにすると還元が二重</b>に。決済を集約する提案がポイ活プランの価値を押し上げる。"},
-      {q:"dポイントには種類がある。正しい説明は？", a:["通常ポイントのほか、用途や期間が限定されたポイントもある","すべて無期限・無制限","現金そのもの","ドコモ料金にしか使えない"], c:0,
-       e:"還元の一部は<b>期間・用途限定</b>のことがある。『何に使えるか』も案内すると親切で信頼につながる。"},
-      {q:"ポイ活 MAX／ポイ活20の還元上限は？", a:["MAXは月5,000pt、20は月2,500pt","どちらも無制限","どちらも1,000pt","上限はない"], c:0,
-       e:"還元上限は<b>ポイ活MAX 5,000pt・ポイ活20 2,500pt</b>。上限に届く決済額があるかが、実質料金を左右する。"},
-      {q:"ポイ活プランで実質料金を大きく下げられるのはどんな顧客？", a:["dカードGOLD/PLATINUM保有で、毎月の決済額が大きい人","ほとんどカードを使わない人","通話だけの人","データを使わない人"], c:0,
-       e:"還元前提のプランなので<b>決済額が大きくポイントを使いこなす人</b>向け。無料dカード・低決済額だと上限に届かない。"},
-      {q:"dカード GOLDの『10%還元』について正しい注意点は？", a:["対象や上限があり、無制限に10%が付くわけではない","金額無制限で10%","全支払いが10%","コンビニも10%"], c:0,
-       e:"10%還元は主に<b>ドコモ料金部分が対象で上限もある</b>。『全部10%』と誤って案内しない（＝不実告知の回避）。"},
-      {q:"dカード GOLD Uとは？", a:["若年層向けのGOLDカード（対象年齢などの条件がある）","法人専用カード","プリペイドカード","解約者向けカード"], c:0,
-       e:"GOLD Uは<b>若年層向けのGOLD</b>。条件・特典は通常GOLDと異なるため、対象年齢などは最新資料で確認する。"},
-      {q:"dカード PLATINUMの位置づけとして正しいものは？", a:["年会費が高めの上位カードで、最大20%還元など特典が手厚い","年会費無料の入門カード","プリペイド式","解約専用"], c:0,
-       e:"PLATINUMは<b>上位カード</b>。最大20%還元や手厚い特典が魅力で、決済額が大きい顧客に向く（年会費等は最新資料で確認）。"},
-      {q:"dカードで貯めたdポイントの使い道として正しいものは？", a:["ドコモ料金への充当、街やネットの買い物、d払いなどに使える","現金振込のみ","使い道はない","端末購入専用"], c:0,
-       e:"dポイントは<b>料金充当・買い物・d払い</b>など幅広く使える。出口まで案内すると“貯める意味”が伝わる。"},
-      {q:"dカードの申込みには何が必要？", a:["所定のクレジット審査がある","審査なしで即発行","ドコモ回線が必須","保証人が必要"], c:0,
-       e:"カード発行には<b>所定の審査</b>がある。確実に作れる前提で話を進めすぎないよう注意。"},
-      {q:"GOLD／PLATINUMを持つメリットを“月額”の観点で言うと？", a:["dカードお支払割（▲550）の対象になり、月額も下がる","月額は変わらない","月額が上がる","通話が無料になる"], c:0,
-       e:"カード設定で<b>お支払割▲550</b>。還元（ポイント）と割引（月額減）の両取りになる。"},
-      {q:"【複数選択】dカード GOLDの主なメリットをすべて選べ。", a:["ドコモ料金の10%還元","ケータイ補償（最大10万円相当・3年）","空港ラウンジ・旅行保険などの付帯特典","年会費が無料"], c:[0,1,2], lv:"複数", p:15,
-       e:"GOLDは<b>10%還元＋ケータイ補償＋付帯特典</b>。ただし<b>年会費は有料（11,000円）</b>で、還元で回収する設計。"},
-      {q:"【複数選択】dカード GOLDを勧めるのに適した顧客をすべて選べ。", a:["ドコモ料金が高め","毎月のカード決済が多い","旅行・出張で特典を使う","ほとんど決済せず料金も最小限"], c:[0,1,2], lv:"複数", p:15,
-       e:"GOLD向きは<b>料金高め・決済多い・特典を使う人</b>。決済も料金も最小限の人は年会費負けしやすい。"},
-      {q:"【複数選択】ポイ活 MAXが向いている顧客の特徴をすべて選べ。", a:["dカードGOLD/PLATINUMを持っている","毎月のカード/d払い決済額が大きい","dポイントを積極的に使う","ほとんどキャッシュレス決済をしない"], c:[0,1,2], lv:"複数", p:15,
-       e:"ポイ活MAXは<b>還元前提</b>。決済額が大きく使いこなす人ほど実質が下がる。決済しない人には不向き。"},
-      {q:"dカード未保有の顧客にGOLDを訴求する、最も効くトークは？", a:["毎月の料金の10%が還元され年会費分を取り戻せる（例：月8千円→年約9,600pt）","とにかく作れば得です","年会費が高いので富裕層向けです","今は作らない方がいい"], c:0,
-       e:"<b>その人の月額から逆算した具体額</b>で『年会費を回収できる』と示すのが効く。抽象的な“お得”はNG。"},
-      {q:"家族の料金もGOLDの10%還元の対象にしたい場合は？", a:["家族カードを使えば家族の利用も還元対象にできる","本会員しか対象にならない","不可能","新規契約が必要"], c:0,
-       e:"<b>家族カード</b>を使えば家族の決済も還元対象に。家族まとめての訴求につながる（年会費等は最新資料で確認）。"},
-      {q:"dカードの提案を自然に切り出すタイミングは？", a:["料金・支払い方法の話の流れで『支払いをdカードにすると更にお得』とつなぐ","入店直後にいきなり","端末の話の前に強引に","関係なく最後に押し込む"], c:0,
-       e:"<b>支払い方法の文脈で自然に</b>。お支払割▲550＋還元10%を“料金がさらに下がる手段”として提示する。"},
-      {q:"『年会費の元が取れるか不安』という顧客への誠実な対応は？", a:["その人の月額・年間利用額から還元見込みを一緒に試算する","必ず元が取れると断言する","不安は無視する","高い人だけ作ればいいと突き放す"], c:0,
-       e:"<b>具体的に試算</b>して見せるのが誠実で説得力もある。元が取れにくい人には無理に勧めない判断も信頼になる。"},
-      {q:"dカードで貯まるdポイントとドコモ料金の関係で正しいのは？", a:["ドコモ料金の支払いでポイントが貯まり、ポイントを料金に充当もできる","ポイントは料金に使えない","料金が必ず無料になる","ポイントは現金化のみ"], c:0,
-       e:"料金支払いで<b>貯まり、料金にも使える</b>循環。ポイ活プランはこの循環を最大化する設計。"},
-      {q:"決済額が少なくほとんどカードを使わない顧客にポイ活MAXを勧めると？", a:["還元上限に届かず、基本料の高さだけが残り損になりやすい","必ず得をする","料金が無料になる","還元が無制限になる"], c:0,
-       e:"ポイ活MAXは還元前提。<b>決済が少ない人は損</b>になりやすいので、通常MAXやahamoを勧める方が誠実。"}
-    ],
-    "本人確認・顧客条件":[
-      {q:"新規契約・名義変更時の本人確認について、原則として正しいものは？", a:["携帯電話不正利用防止法に基づき、契約者本人の本人確認書類の『原本』が必要（コピー不可）","コピーでも受付できる","既存契約者なら本人確認は不要","口頭の確認で足りる"], c:0,
-       e:"<b>携帯電話不正利用防止法</b>に基づき、新規・名義変更時は契約者本人の<b>本人確認書類の原本</b>で確認・記録する。すでに契約がある場合でも原本が必要。"},
-      {q:"本人確認書類に必須の記載事項として正しいものは？", a:["氏名・生年月日・現住所が記載され、有効期限内であること","氏名だけで足りる","顔写真は不要","発行から5年以内ならよい"], c:0,
-       e:"<b>氏名・生年月日・現住所</b>の記載があり、<b>有効期限内</b>であること（期限の記載がない書類は発行日から3か月以内）。記載住所と現住所が違えば補助書類が必要。"},
-      {q:"外国籍のお客さまの本人確認で、特に必要となるものは？", a:["在留期限が確認できる本人確認書類（在留カード等、有効期限内）","パスポートの写しだけ","母国の身分証明書","特に追加書類は不要"], c:0,
-       e:"外国籍のお客さまは<b>在留期限が確認できる本人確認書類</b>（有効期限内の在留カード等）が必要。現住所が最新でなければ補助書類も求められる。"},
-      {q:"【重要】在留期限と『分割払い（割賦）』の関係として正しいものは？", a:["在留期限が分割払い期間に満たない場合、分割払いを利用できないことがある","在留期限に関係なく何回払いでも組める","在留期限が切れていても契約できる","分割は外国籍のみ無条件で可能"], c:0, lv:"難", p:15,
-       e:"在留カード等の<b>在留期限が分割払い契約期間に満たないと、分割払いが組めない</b>ことがある（在留期限を超える割賦契約は不可が原則）。残り期間に余裕があるか必ず確認する。"},
-      {q:"在留カードが提示できない／在留期限が短い外国籍のお客さまの支払い方法は？", a:["本人名義のクレジットカード払いを求められることがある","必ず口座振替になる","現金一括のみ","支払い方法は自由に選べる"], c:0,
-       e:"在留カードの提示不可や在留期限が短い場合、<b>本人名義のクレジットカード払い</b>が条件になることがある（口座振替が選べない場合あり）。具体的な日数基準は最新の社内ルールで確認。"},
-      {q:"未成年のお客さまの新規契約で必要なものとして正しいものは？", a:["法定代理人（親権者）の同意書＋親権者の本人確認書類＋親子関係がわかる書類","本人の同意だけでよい","親が同席すれば同意書は不要","18歳未満は一切契約できない"], c:0,
-       e:"未成年契約は<b>親権者の同意書</b>が必須（親権者が同席していても同意書は必要）。加えて親権者の本人確認書類と、戸籍謄本など親子関係がわかる書類が要る。"},
-      {q:"契約者と利用者が異なる場合に必要な対応は？", a:["利用者の氏名・生年月日・現住所が確認できる本人確認書類が必要（利用者登録）","利用者の情報は不要","契約者の書類だけで足りる","利用者の電話番号だけ控える"], c:0,
-       e:"契約者≠利用者のときは<b>利用者の本人確認書類</b>（氏名・生年月日・現住所）も必要。誰が実際に使うかを正確に登録する。"},
-      {q:"オンライン本人確認（eKYC）での外国籍のお客さまの注意点は？", a:["更新済みの在留カードで行う必要がある（更新前や他書類だと手続きできない場合）","顔認証は不要","書類の撮影だけでよい","日本国籍と全く同じ手順"], c:0,
-       e:"eKYCは<b>本人確認書類＋顔認証</b>の撮影で行い、外国籍のお客さまは<b>更新済みの在留カード</b>が必要。更新前の在留カードや他の書類では手続きできないことがある。"},
-      {q:"【複数選択】補助書類なしで、それ単体で本人確認書類として使えるものをすべて選べ。", a:["運転免許証","マイナンバーカード（個人番号カード）","健康保険証","国際運転免許証"], c:[0,1], lv:"複数", p:15,
-       e:"単体でOKなのは<b>運転免許証・マイナンバーカード</b>等（顔写真付き）。<b>健康保険証は顔写真がなく単体不可</b>（補助書類が必要/受付不可）、<b>国際運転免許証は不可</b>。"},
-      {q:"【複数選択】外国籍のお客さまの契約で『正しい対応』をすべて選べ。", a:["在留期限内の在留カードで本人確認する","在留期限を超える分割払いは組まない","在留期限が短い場合は支払い方法（本人名義クレカ等）を案内する","在留期限は確認しなくてよい"], c:[0,1,2], lv:"複数", p:20,
-       e:"正しいのは<b>『期限内の在留カードで確認』『期限超の分割は組まない』『期限が短ければ支払い方法を案内』</b>。在留期限の確認を飛ばすのはNG。トラブル・解約・未回収の元になる。"}
-    ],
-    "光・home5G・でんき":[
-      {q:"home 5Gの最大の特徴は？", a:["工事不要・コンセントに挿すだけのホームルーター","引き込み工事が必須","データ3GBまで","屋外専用"], c:0,
-       e:"home 5Gは<b>工事不要</b>で置くだけ。賃貸・単身・すぐ使いたい層に強い。"},
-      {q:"ドコモ光を提案する最大の料金的メリットは？", a:["スマホ側にセット割（▲1,210円/月）が家族ぶん効く","スマホが無料になる","データ無制限になる","dカードが作れる"], c:0,
-       e:"光本体の価値に加え<b>セット割▲1,210×家族回線</b>。回線とネットの同時提案が王道。"},
-      {q:"でんき・ガスをクロスセルする正攻法は？", a:["セット割やdポイント還元を入口に、固定費の見直しとして提案","料金プランより先に必ず提案","興味がなくても必須と伝える","他社が安いと案内"], c:0,
-       e:"<b>固定費まとめ</b>の文脈で。回線が固まってから自然につなげる。"},
-      {q:"『すぐ使いたい・工事できない賃貸』の顧客にまず勧めるネットは？", a:["home 5G","ドコモ光","固定電話","Wi-Fiなし"], c:0,
-       e:"工事不要の<b>home 5G</b>が第一候補。長期・大容量・安定重視なら光。"},
-      {q:"home 5Gの月額の目安は？", a:["月約4,950円（端末代は別）","月約880円","月約8,448円","無料"], c:0,
-       e:"home 5Gは<b>月約4,950円</b>程度（端末代別、割引で実質負担を下げられる）。最新額は社内資料で確認。"},
-      {q:"home 5Gのデータ容量は？", a:["無制限（ただし混雑時間帯や大量利用時は速度制御の場合あり）","3GBまで","30GBまで","制限なしで常時最速保証"], c:0,
-       e:"home 5Gは<b>データ無制限</b>。ただし混雑時等に速度制御がかかる場合がある点も正直に伝える。"},
-      {q:"ドコモ光の開通について正しいものは？", a:["回線を引き込む開通工事が必要","工事は不要","コンセントに挿すだけ","電波で即日開通"], c:0,
-       e:"光は<b>開通工事が必要</b>。日数がかかるため、急ぐ人にはhome 5Gを併せて提案する。"},
-      {q:"ドコモ光の『タイプA/B』の違いとして正しいものは？", a:["選べるプロバイダと月額が異なる","通信速度が10倍違う","Aは無線・Bは有線","違いはない"], c:0,
-       e:"タイプA/Bは<b>プロバイダと料金</b>の区分。顧客の使いたいプロバイダで選ぶ（詳細は最新資料で確認）。"},
-      {q:"ドコモ光とahamoを組み合わせた場合のセット割は？", a:["ahamoはセット割対象外（本体割引が付かない）","▲1,210円が効く","▲550円が効く","無制限になる"], c:0,
-       e:"<b>ahamoは光セット割の対象外</b>。セット割を活かすならMAX/mini等を提案。"},
-      {q:"ドコモ光のオプションとして提供されるものは？", a:["光電話やひかりTV（固定電話・テレビ）","電気自動車充電","スマホ本体","ガスコンロ"], c:0,
-       e:"<b>光電話・ひかりTV</b>などをまとめられる。固定電話やTVのニーズがあれば一緒に提案。"},
-      {q:"ドコモでんきの主なメリットは？", a:["でんきセット割▲110＋電気料金でdポイントが貯まる","電気代が無料","通信速度が上がる","端末が無料"], c:0,
-       e:"<b>セット割▲110＋dポイント還元</b>。固定費をドコモ経済圏に集約する入口になる。"},
-      {q:"ドコモでんき『Green』の特徴として正しいものは？", a:["再生可能エネルギー中心で、ポイント還元が手厚いプラン","最も安い従量プラン","法人専用","ガスとのセット専用"], c:0,
-       e:"Greenは<b>再エネ中心・還元が手厚い</b>プラン。環境志向やポイントを重視する層に（詳細は最新資料で確認）。"},
-      {q:"ドコモガスの位置づけとして正しいものは？", a:["都市ガスをまとめてセット割・dポイントで固定費を集約できる","携帯と無関係","全国どこでも必ず契約できる","プロパンガス専用"], c:0,
-       e:"<b>都市ガスの集約</b>でdポイント・割引が貯まる。提供エリアは要確認。電気とセットで固定費見直しを提案。"},
-      {q:"ドコモ光セット割は誰の回線に効く？", a:["同一ファミリー割引グループの対象回線ぶんに▲1,210","契約者1回線だけ","家族のうち1人だけ","効かない"], c:0,
-       e:"<b>家族の対象回線ぶん</b>効く。『家族全員ぶん安くなる』が決め手。"},
-      {q:"home 5Gセット割について正しいものは？", a:["home 5G契約でスマホ側に割引（▲1,210）が入る","スマホが無料になる","home 5Gが無料になる","割引はない"], c:0,
-       e:"home 5Gでも<b>スマホ側にセット割</b>。光が引けない家庭でもセット割の恩恵を出せる。"},
-      {q:"光とhome 5Gの選び分けとして正しいものは？", a:["安定・大容量・有線なら光、工事不可・即日ならhome 5G","常に光が正解","常にhome 5Gが正解","どちらも同じ"], c:0,
-       e:"<b>光＝安定大容量／home 5G＝即日・工事不要</b>。住環境と緊急度で出し分ける。"},
-      {q:"home 5Gの設置・利用について正しいものは？", a:["登録した設置場所で使う（自由に持ち運んで使うものではない）","どこでも持ち運んで使える","屋外専用","車内専用"], c:0,
-       e:"home 5Gは<b>登録設置場所で使用</b>。『持ち運べる』と誤案内しない（＝不実告知の回避）。"},
-      {q:"光回線にも適用される消費者保護として正しいものは？", a:["初期契約解除（書面受領日から8日）の対象になる（端末等は除く）","解約は一切不可","2年間解約不可","クーリングオフ対象外"], c:0,
-       e:"光も<b>初期契約解除の対象</b>。工事費・手数料の扱いを含め、解除の仕組みを正しく説明する。"},
-      {q:"在宅勤務やオンラインゲームで超高速を求める顧客に提案できるのは？", a:["対応エリアならドコモ光の10ギガコース","home 5Gのみ","miniプラン","でんきプラン"], c:0,
-       e:"<b>光10ギガ</b>が対応エリアなら有力。用途（在宅・ゲーム・配信）に合えば満足度が高い。"},
-      {q:"引っ越し直後で『今日からネットが欲しい』顧客への提案は？", a:["まずhome 5Gで即日、落ち着いたら光も検討してもらう","光の工事を待ってもらうだけ","ネットは諦めてもらう","でんきだけ契約"], c:0,
-       e:"<b>即日のhome 5G→後日光</b>の二段提案が親切。新生活の不便を即解決できる。"},
-      {q:"固定費をまとめる提案で得られる効果は？", a:["割引とdポイントが集約され、解約されにくい関係になる","効果はない","通信速度が上がる","端末が無料になる"], c:0,
-       e:"回線＋光＋でんき/ガスの集約で<b>割引・ポイントが積み上がり継続率が上がる</b>。長期の成績に効く。"},
-      {q:"ドコモでんきセット割の割引額は？", a:["▲110円/月","▲1,210円/月","▲550円/月","▲330円/月"], c:0,
-       e:"でんきセット割は<b>▲110円/月</b>。額より“まとめる入口”としての価値が大きい。"},
-      {q:"home 5Gの端末について正しいものは？", a:["5G/4G対応のホームルーターをコンセントに挿して使う","スマホをルーター化する","有線LANしか使えない","端末は不要"], c:0,
-       e:"home 5Gは専用<b>ホームルーター</b>。挿すだけでWi-Fiが飛ぶ。設置場所の電波状況は事前に確認。"},
-      {q:"【複数選択】home 5Gが向いている顧客をすべて選べ。", a:["賃貸で工事ができない","単身・すぐ使いたい","引っ越し直後で即日ネットが欲しい","有線で超大容量を最安定で使いたい"], c:[0,1,2], lv:"複数", p:15,
-       e:"home 5Gは<b>工事不可・単身・即日</b>に強い。有線で超安定・大容量を求めるなら光が適する。"},
-      {q:"【複数選択】固定回線（光/home5G）の提案前に確認すべきことをすべて選べ。", a:["持ち家か賃貸か（工事可否）","利用人数・同時接続数","すぐ使いたいか","相手の好きな色"], c:[0,1,2], lv:"複数", p:15,
-       e:"確認すべきは<b>住居形態・利用人数・緊急度</b>。これで光/home5Gの出し分けが決まる。"},
-      {q:"【複数選択】ドコモ光セット割について正しいものをすべて選べ。", a:["スマホ側に▲1,210円/月の割引が入る","家族の対象回線ぶんに効く","光1契約で複数回線に恩恵がある","ahamo本体にも自動で同額が割引される"], c:[0,1,2], lv:"複数", p:20,
-       e:"正しいのは<b>『▲1,210』『家族ぶん』『1契約で複数回線』</b>。<b>ahamoは対象外</b>。"},
-      {q:"電気・ガスのクロスセルを切り出す自然なタイミングは？", a:["回線・プランが固まった後、固定費の見直しの流れで","入店直後にでんきから","料金プランより先に","関係なく同時に全部"], c:0,
-       e:"<b>回線が固まってから</b>。『毎月の固定費まとめて見直しませんか』が自然で前向きに聞いてもらえる。"},
-      {q:"home 5Gとドコモ光、両方をすぐ契約できない顧客への誠実な対応は？", a:["住環境・緊急度・予算を聞き、どちらか最適な一方を勧める","必ず両方契約させる","高い方を勧める","提案しない"], c:0,
-       e:"<b>最適な一方に絞る</b>。両取りより、その人に合う選択を示す方が信頼され、結果的に継続する。"},
-      {q:"光のプロバイダ選びで案内すべきことは？", a:["タイプA/Bでプロバイダと料金が異なるため、希望に合わせて選ぶ","プロバイダは選べない","必ず最安を選ばせる","プロバイダは関係ない"], c:0,
-       e:"<b>タイプA/Bで選択肢と料金が変わる</b>。使いたいプロバイダや必要オプションを聞いて選ぶ。"},
-      {q:"ネット回線提案の総まとめとして正しい考え方は？", a:["『使い方×住環境×緊急度』で光とhome 5Gを出し分ける","常に光を売る","常にhome 5Gを売る","端末から決める"], c:0,
-       e:"<b>使い方×住環境×緊急度</b>で最適解は変わる。型で覚えると即座に提案できる。"}
-    ],
-    "オプション・サブスク":[
-      {q:"『かけ放題オプション』が適しているのはどんな顧客？", a:["5分を超える長電話・家族外への通話が多い人","ほとんど通話しない人","ahamoで5分以内しか使わない人","データだけ使う人"], c:0,
-       e:"国内通話かけ放題は<b>長電話・家族外通話が多い人</b>向け。まず通話スタイルをヒアリングしてから提案。短時間中心なら5分通話無料オプションで十分なことも。"},
-      {q:"『5分通話無料オプション』が向いているのは？", a:["1回が短い通話を、回数多くかける人","毎回30分以上話す人","まったく電話しない人","海外通話が中心の人"], c:0,
-       e:"<b>短い通話を高頻度</b>でする人に最適。長電話が多いならかけ放題。通話の『長さ×回数』をヒアリングして出し分ける。"},
-      {q:"『メール持ち運び』サービスの役割は？", a:["解約・他社移行後もドコモのメールアドレスを使い続けられる","新しいメアドを無料発行する","容量無制限のクラウド","迷惑メール対策"], c:0,
-       e:"<b>ドコモのキャリアメールを乗り換え後も継続利用</b>できる有料サービス。MNP転出やahamo移行で『メアドが消える不安』を持つ顧客のクロージング材料になる。"},
-      {q:"サブスク（dバリューパス／Amazonプライム等）を訴求する際の正しい姿勢は？", a:["顧客の利用実態を聞き、特典割引と絡めてメリットを示す","とにかく全部つけてもらう","断られても繰り返し勧める","料金の話はせず加入だけ進める"], c:0,
-       e:"押し売りは信頼を損ねる。<b>『何を使っているか』を聞き、特典・割引と絡めて</b>『今より得になる』形で提案。不要なら引く判断も営業のうち。"},
-      {q:"【複数選択】後の不信・解約を防ぐ、健全なオプション提案をすべて選べ。", a:["利用実態をヒアリングしてから必要なものだけ勧める","初月無料など条件を正確に伝える","断られたら一度引いて関係を保つ","使わないオプションでも件数稼ぎで付ける"], c:[0,1,2], lv:"複数", p:15,
-       e:"信頼を守るのは<b>『必要なものだけ』『条件を正確に』『断られたら引く』</b>。件数稼ぎの不要オプションは、後の解約・クレームで結局マイナスになる。"}
-    ],
-    "MNP・手続き":[
-      {q:"MNP（番号そのまま乗り換え）の説明として正しいものは？", a:["電話番号を変えずに他社からドコモへ移行できる","必ず番号が変わる","ドコモ内のプラン変更のこと","解約と同義"], c:0,
-       e:"MNPは<b>番号を変えずに他社⇄ドコモを移行</b>する仕組み。MNP予約番号(10桁)、またはワンストップ方式で手続きする。"},
-      {q:"オンライン手続き（ドコモオンラインショップ等）の事務手数料は？", a:["無料","3,850円","2,200円","5,500円"], c:0,
-       e:"オンラインでのプラン変更・契約は<b>事務手数料が無料</b>になるケースが基本。店頭手数料との差は、来店客への案内で必ず触れる（金額は最新資料で確認）。"},
-      {q:"旧プラン契約者から『新プランに勝手に変わる？』と聞かれたら？", a:["自分で変更しない限り変わらないが、変えると旧プランには戻せないと案内","自動で全員切り替わると伝える","変更は一切できないと伝える","その場で強制的に変更する"], c:0,
-       e:"<b>手続きしない限り旧プラン継続。ただし一度変えると戻せない</b>。メリット・デメリットを比較したうえで、顧客に選ばせるのが信頼につながる。"},
-      {q:"【複数選択】番号を変えずに他社からドコモへ移行する方法をすべて選べ。", a:["MNP予約番号(10桁)を取得して手続きする","MNPワンストップで手続きする","いったん解約して新規契約する","ドコモ内で機種変更する"], c:[0,1], lv:"複数", p:15,
-       e:"番号維持の移行は<b>MNP予約番号方式</b>と<b>ワンストップ方式</b>の2通り。解約→新規だと番号が変わる、機種変更はMNPではない。"}
-    ],
-    "キャンペーン訴求":[
-      {q:"『5G WELCOME割』の内容は？", a:["対象5G端末購入でdポイント等により機種代を割引","月額料金を半額にする","事務手数料を返金する","データ容量を倍にする"], c:0,
-       e:"対象の5Gスマホ購入で<b>機種代がdポイント等で割引</b>。機種変更・新規・MNPの端末訴求の主力。在庫と対象機種を即答できると強い。"},
-      {q:"『いつでもカエドキプログラム』の仕組みは？", a:["残価設定型24回払いで、返却すれば残価分の支払いが不要/軽減","端末が無料になる","2年間使い放題","料金プランの割引"], c:0,
-       e:"<b>残価設定型24回</b>で購入し、使い終えて返却すると残価の支払いを減らせる。高額端末のハードルを下げ、買い替えサイクルを回す訴求に使う。"},
-      {q:"他社ユーザー奪還で『1万円(相当)還元/MNP特典』を使う際のコツは？", a:["まず不満・ニーズを引き出し、特典を後押しとして提示","会って早々に金額だけ提示","プランを聞かずに特典だけ案内","他社の悪口で不安を煽る"], c:0,
-       e:"特典は最後の一押し。<b>料金・通信品質・端末などの不満を先に引き出し</b>、最適プランを提示したうえで還元特典で背中を押す。順番が命。"},
-      {q:"いつでもカエドキプログラムの適用条件として正しいものは？", a:["対象端末を残価設定型24回払いで購入すること","一括払いで購入すること","料金プランをMAXにすること","dカードGOLDを作ること"], c:0,
-       e:"適用には<b>対象端末を残価設定型24回払いで購入</b>することが条件。分割と返却前提のプログラムである点を、顧客に正確に説明する。"},
-      {q:"【複数選択】顧客の『端末代の負担』を下げる施策をすべて選べ。", a:["いつでもカエドキプログラム（残価設定24回）","5G WELCOME割","下取りプログラム","みんなドコモ割"], c:[0,1,2], lv:"複数", p:15,
-       e:"端末代に効くのは<b>カエドキ・5G WELCOME割・下取り</b>の3つ。みんなドコモ割は月額（基本料）への割引で、端末代とは別物。混同しないこと。"}
-    ]
-  };
+    { id:'f2', cat:'decline', len:'short', genre:'職場チャット', title:'急な体調不良で午後の会議を欠席する旨を、同僚に短く連絡する',
+      reqs:[
+        { text:'今日の午後の会議に出られないことを伝える。', keys:[['make it','sit out','miss']] },
+        { text:'代わりに議事録を共有してもらえないか頼む。', keys:[['notes','minutes','recap']] }
+      ],
+      casual:"Hey, I'm not going to be able to make it to this afternoon's meeting. Could someone send me the notes afterwards? Thanks a lot!",
+      formal:"Hello, unfortunately I will be unable to attend this afternoon's meeting. Would it be possible for someone to share the minutes with me afterwards? Thank you for your understanding.",
+      vocab:[{p:'make it (to)', m:'（都合をつけて）行ける・間に合う'},{p:'send me the notes', m:'議事録を送る'}] },
 
-  /* ============================ 早見表データ ============================ */
-  const REFERENCE = {
-    "主要プラン":[
-      ["プラン","データ","料金/特徴"],
-      ["ahamo","30GB","約2,970円・5分通話無料込み・オンライン専用・家族間通話は対象外"],
-      ["ドコモ MAX","無制限(従量3段)","1GB以下5,698円〜無制限8,448円／フル割引で5,148円・DAZN/選べる特典"],
-      ["ドコモ mini","〜4GB","2,750円〜／光セット割で880円〜・みんなドコモ割は対象外"],
-      ["ポイ活 MAX","無制限","基本11,748円→割引後8,448円→還元で実質約2,948円(上限5,000pt)"],
-      ["ポイ活 20","20GB","7,898円→割引後4,818円(〜20GB)・還元上限2,500pt"]
-    ],
-    "割引":[
-      ["割引","額/月","条件メモ"],
-      ["みんなドコモ割","最大▲1,210円","ファミリー割引3回線以上で最大／miniは対象外"],
-      ["光/home5Gセット割","▲1,210円","ネット同時で家族の回線ぶん効く"],
-      ["dカードお支払割","最大▲550円","定期クレジット設定／dカード案内とセット"],
-      ["長期利用割","最大▲220円","継続年数に応じて／miniは対象外"],
-      ["ドコモでんきセット割","▲110円","でんき・ガスのクロスセル入口"]
-    ],
-    "手続き・他":[
-      ["項目","ポイント"],
-      ["MNP","番号そのまま乗り換え。予約番号(10桁)またはワンストップ"],
-      ["オンライン手続き","事務手数料が無料になるのが基本。店頭との差を案内"],
-      ["旧プラン(eximo/irumo)","2025/6/4新規終了。継続可だが新プランから戻せない"],
-      ["home 5G","工事不要・挿すだけ。光が引けない/急ぐ層に"],
-      ["主要キャンペーン","5G WELCOME割・いつでもカエドキ(残価24回)・下取り・MNP還元"]
-    ]
-  };
+    { id:'f3', cat:'request', len:'long', genre:'日常メッセージ', title:'引っ越したばかりの友人に、近況を尋ねつつ遊びに行きたいと伝える',
+      reqs:[
+        { text:'新しい家の暮らしに慣れたか尋ねる。', keys:[['settle in','settling in','getting used to']] },
+        { text:'落ち着いたら遊びに行きたいと伝える。', keys:[['come over','drop by','visit']] },
+        { text:'手土産に何が欲しいか聞く。', keys:[['bring','pick up']] },
+        { text:'来月あたりの都合のいい週末を教えてほしいと頼む。', keys:[['works for you','let me know','free']] }
+      ],
+      casual:"Hey! How's the new place treating you? Have you settled in yet? I'd love to come over once things calm down. Is there anything you want me to bring? Just let me know which weekend works for you next month and I'll figure out the rest.",
+      formal:"Hello, I hope you are settling into your new home well. I would love to visit once you have had time to get organized. Please let me know if there is anything I could bring with me. Also, could you tell me which weekend would be convenient for you next month?",
+      vocab:[{p:'settle in', m:'新しい環境に落ち着く・慣れる'},{p:'come over', m:'（相手の家に）遊びに行く'},{p:'works for you', m:'あなたの都合に合う'}] },
 
-  /* ============================ ルーティング ============================ */
-  let route = {name:"home"};
-  let listState = { cat:"__ALL__", show:true };
-  function go(name, data){ route = Object.assign({name}, data||{}); render(); window.scrollTo(0,0); }
+    { id:'f4', cat:'request', len:'medium', genre:'カスタマー連絡', title:'ネット注文した商品が届かないので、状況を問い合わせる',
+      reqs:[
+        { text:'先週注文した商品がまだ届いていないと伝える。', keys:[['hasn\u2019t arrived','has not arrived','still waiting','never showed']] },
+        { text:'注文番号を伝え、配送状況を確認してほしいと依頼する。', keys:[['order number','look into','check on','track']] },
+        { text:'今週中に届かない場合は返金を希望すると伝える。', keys:[['refund','money back']] }
+      ],
+      casual:"Hi, the item I ordered last week still hasn't arrived. My order number is 12345 — could you look into what's going on? If it doesn't show up by the end of this week, I'd like to get a refund.",
+      formal:"Dear Support Team, I am writing regarding an order placed last week that has not yet arrived. My order number is 12345. Could you please check the delivery status? If the item does not arrive by the end of this week, I would like to request a refund.",
+      vocab:[{p:"hasn't arrived yet", m:'まだ届いていない'},{p:'look into', m:'（原因を）調べる'},{p:'request a refund', m:'返金を求める'}] },
 
-  /* ============================ 共通パーツ ============================ */
-  function header(){
-    const r = rankOf(state.pts);
-    const span = r.next ? (r.next.min - r.cur.min) : 1;
-    const into = state.pts - r.cur.min;
-    const pct = r.next ? Math.min(100, Math.round(into/span*100)) : 100;
-    const acc = state.answered ? Math.round(state.correct/state.answered*100) : 0;
-    return `
-    <header>
-      <div class="h-top">
-        <span class="seal">営業<br>道場</span>
-        <div>
-          <div class="h-title">ドコモ営業道場</div>
-          <div class="h-sub">実戦の前に、ここで鍛える</div>
-        </div>
-      </div>
-      <div class="rankbar">
-        <div class="belt" style="background:${r.cur.c}">${r.cur.name.split(" ")[0]}</div>
-        <div class="rank-meta">
-          <div class="rank-name">${r.cur.name}</div>
-          <div class="rank-pts">${state.pts}修練ポイント ・ 正答率${acc}%（${state.correct}/${state.answered}）${r.next?` ・ 次の昇級まであと${Math.max(0,r.next.min-state.pts)}pt`:" ・ 最高位"}</div>
-          <div class="pbar"><i style="width:${pct}%"></i></div>
-        </div>
-      </div>
-    </header>`;
-  }
-  function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+    { id:'f5', cat:'decline', len:'short', genre:'日常チャット', title:'今夜の食事の約束を、急用のため来週に延期してほしいと頼む',
+      reqs:[
+        { text:'今夜は行けなくなったと伝える。', keys:[['can\u2019t make it','cannot make it','have to bail']] },
+        { text:'来週に延期できないか提案する。', keys:[['push it back','reschedule','next week']] }
+      ],
+      casual:"Sorry, something came up and I can't make it tonight. Could we push it back to next week instead?",
+      formal:"I apologize, but an urgent matter has come up and I will not be able to join you tonight. Would it be possible to reschedule for next week?",
+      vocab:[{p:'something came up', m:'急用ができた'},{p:'push it back', m:'予定を後ろにずらす'}] },
 
-  /* ============================ ホーム ============================ */
-  function viewHome(){
-    app.innerHTML = header() + `
-      <div class="grid two">
-        <button class="card" data-go="quizmenu">
-          <div class="eyebrow">知識の型 稽古</div>
-          <h3>クイズ稽古</h3>
-          <p>プラン・割引・光・MNP・キャンペーンまで、商材知識を一問一答で叩き込む。間違えた所こそ伸びしろ。</p>
-          <div class="stat">全${Object.keys(QUIZZES).length}分野 ・ 正解ごとに修練ポイント獲得</div>
-        </button>
-        <button class="card" data-go="list">
-          <div class="eyebrow">答え合わせ</div>
-          <h3>問題一覧</h3>
-          <p>全問題を一覧で閲覧。解かずに、正解と解説をまとめて読める。分野で絞り込み、答えの表示／非表示も切替可能。</p>
-          <div class="stat">全${Object.values(QUIZZES).reduce((a,c)=>a+c.length,0)}問を一覧表示</div>
-        </button>
-        <button class="card" data-go="reference">
-          <div class="eyebrow">虎の巻</div>
-          <h3>早見表</h3>
-          <p>プラン料金・割引額・手続きの要点を一覧で確認。商談前の最終チェックに。</p>
-          <div class="stat">プラン / 割引 / 手続き</div>
-        </button>
-        <button class="card" data-go="reset">
-          <div class="eyebrow">記録</div>
-          <h3>修練記録をリセット</h3>
-          <p>ポイント・段位・正答率を初期化する。研修を最初からやり直すとき用。</p>
-          <div class="stat">現在 ${state.pts}pt / ${state.correct}問正解</div>
-        </button>
-      </div>
-      <div class="banner">⚠️ 料金・特典・手数料・キャンペーンは <b>2026年6月時点の一般情報</b> をもとにしています。実際の案内では、必ず店頭の最新資料・社内システムで最終確認してください。問題文はソースを編集すれば自由に追記できます。</div>
-    `;
-    bindGo();
+    { id:'f7', cat:'request', len:'medium', genre:'日常チャット', title:'友人に借りていた本を返しそびれていることを詫び、返す段取りを決める',
+      reqs:[
+        { text:'返すのがすっかり遅くなってしまったことを詫びる。', keys:[['took so long','so late','held on to']] },
+        { text:'今週末なら家にいるので取りに来てもいいし、こちらから持っていくとも伝える。', keys:[['swing by','stop by','drop it off','bring it']] },
+        { text:'とても面白かったので、続編があれば教えてほしいと添える。', keys:[['sequel','next one','another one']] }
+      ],
+      casual:"Hey, sorry it took me so long to get your book back to you! I'm around this weekend, so you can swing by, or I can drop it off at your place. It was a great read by the way — let me know if there's a sequel.",
+      formal:"Hello, I apologize for holding on to your book for so long. I will be at home this weekend, so please feel free to stop by, or I would be happy to bring it to you. I enjoyed it very much — please let me know if there is a sequel.",
+      vocab:[{p:'hold on to', m:'（借りたものを）持ったままにする'},{p:'drop it off', m:'（届け先に）置いてくる・届ける'},{p:'a great read', m:'とても面白い本'}] },
+
+    { id:'f8', cat:'work', len:'short', genre:'職場チャット', title:'共有ファイルの場所がわからないので、同僚に聞く',
+      reqs:[
+        { text:'先週共有された資料が見つからないと伝える。', keys:[['can\u2019t find','cannot find','track down']] },
+        { text:'リンクをもう一度送ってもらえないか頼む。', keys:[['send','share','resend'],['link']] }
+      ],
+      casual:"Hey, I can't seem to find the file you shared last week. Could you send me the link again?",
+      formal:"Hello, I have been unable to locate the document that was shared last week. Could you kindly resend the link?",
+      vocab:[{p:"can't seem to find", m:'どうしても見つからない'},{p:'resend the link', m:'リンクを再送する'}] },
+
+    { id:'f9', cat:'schedule', len:'long', genre:'日常メッセージ', title:'久しぶりに連絡する友人に、近況を伝えつつ会う約束を取りつける',
+      reqs:[
+        { text:'長らく連絡していなかったことに触れる。', keys:[['been a while','long time','been ages']] },
+        { text:'最近仕事が落ち着いてきたと近況を伝える。', keys:[['calmed down','settled down','slowed down','less hectic']] },
+        { text:'近いうちにご飯でも食べに行きたいと誘う。', keys:[['catch up','grab','get together']] },
+        { text:'相手の都合のいい時期を聞く。', keys:[['works for you','are you free','let me know']] }
+      ],
+      casual:"Hey, it's been a while! Things at work have finally calmed down, so I've got some breathing room now. We should grab dinner and catch up sometime — let me know what works for you in the next few weeks.",
+      formal:"Hello, it has been quite some time since we last spoke. Work has finally settled down, so I now have more flexibility. I would love to get together for dinner and catch up. Please let me know what dates would work for you in the coming weeks.",
+      vocab:[{p:'it\u2019s been a while', m:'久しぶりだね'},{p:'calm down（仕事が）', m:'落ち着く・忙しさが引く'},{p:'catch up', m:'近況を話す・積もる話をする'}] },
+
+    { id:'f10', cat:'decline', len:'medium', genre:'職場メール', title:'締切の延長を上司に願い出る',
+      reqs:[
+        { text:'依頼された資料が今週金曜には間に合いそうにないと伝える。', keys:[['won\u2019t be able to','not going to make','won\u2019t make']] },
+        { text:'理由として、想定より確認事項が多かったと説明する。', keys:[['more than expected','took longer','turned out to be']] },
+        { text:'来週水曜まで待ってもらえないかと依頼する。', keys:[['push','extend','until wednesday','by wednesday']] }
+      ],
+      casual:"Hi, I don't think I'm going to make Friday's deadline for the report. There turned out to be a lot more to double-check than I expected. Could we push it to next Wednesday?",
+      formal:"Hello, I am afraid I will not be able to complete the report by this Friday. There were considerably more items requiring verification than anticipated. Would it be possible to extend the deadline to next Wednesday?",
+      vocab:[{p:'make the deadline', m:'締切に間に合う'},{p:'turn out to be', m:'（結果的に）〜だとわかる'},{p:'push it to', m:'〜まで先送りする'}] },
+
+    { id:'f6', cat:'work', len:'long', genre:'職場メール', title:'新しいプロジェクトの進め方について、上司に提案する',
+      reqs:[
+        { text:'現在の進め方だと締切に間に合わないおそれがあると伝える。', keys:[['behind','tight','miss the deadline','on track']] },
+        { text:'タスクを2つのチームに分けることを提案する。', keys:[['split','divide','two teams']] },
+        { text:'来週のミーティングで話し合いたいと伝える。', keys:[['go over','discuss','talk through']] },
+        { text:'必要な資料は事前に用意しておくと添える。', keys:[['ahead of time','beforehand','in advance']] }
+      ],
+      casual:"Hi, I'm a bit worried we might not be on track for the deadline. What if we split the tasks between two teams? I'd like to go over it in next week's meeting — I'll put the materials together ahead of time.",
+      formal:"Hello, I am concerned that our current approach may not allow us to meet the deadline. I would like to propose dividing the tasks between two teams. Could we discuss this in next week's meeting? I will prepare the necessary materials in advance.",
+      vocab:[{p:'on track for', m:'（締切などに）順調に間に合っている'},{p:'go over', m:'（内容を）検討する・目を通す'},{p:'ahead of time', m:'前もって'}] }
+  ];
+
+  var TR_POOL = [
+    { id:'t01', cat:'phrasal', len:'short', jp:'ちょっとコンビニに寄ってくるね。', en:"I'm going to swing by the convenience store.",
+      keys:[['swing by','stop by','drop by']], tip:'「寄る」は go to ではなく swing by / stop by が自然です。',
+      vocab:[{p:'swing by / stop by', m:'ふらっと立ち寄る'}] },
+
+    { id:'t02', cat:'work', len:'short', jp:'その件はあとで詰めよう。', en:"Let's hash out the details later.",
+      keys:[['hash out','iron out','work out','nail down']], tip:'「詰める」は decide ではなく hash out / iron out。',
+      vocab:[{p:'hash out', m:'（細部を）詰める・話し合ってまとめる'}] },
+
+    { id:'t03', cat:'schedule', len:'short', jp:'今日は仕事が長引きそう。', en:"It looks like work is going to run late today.",
+      keys:[['run late','run long','go late']], tip:'「長引く」は become long ではなく run late / run long。',
+      vocab:[{p:'run late / run long', m:'（予定より）長引く'}] },
+
+    { id:'t04', cat:'schedule', len:'medium', jp:'返事は今週の金曜までにもらえると助かります。', en:"It would help if you could get back to me by Friday this week.",
+      keys:[['get back to me','let me know','reply'],['by friday','by this friday']], tip:'期限の「〜までに」は until ではなく by。',
+      vocab:[{p:'get back to me', m:'返事をする'},{p:'by + 期限', m:'〜までに（期限）'}] },
+
+    { id:'t05', cat:'idiom', len:'medium', jp:'せっかく来たのに、店が閉まっていた。', en:"We came all the way here, but the store was closed.",
+      keys:[['all the way'],['closed','shut']], tip:'「せっかく」は単語対応がなく、all the way などで表します。',
+      vocab:[{p:'all the way', m:'わざわざ・はるばる'}] },
+
+    { id:'t06', cat:'work', len:'medium', jp:'そろそろ本題に入りましょうか。', en:"Why don't we get down to business?",
+      keys:[['get down to business','get to the point','get started']], tip:'「本題に入る」は enter the main topic ではなく get down to business。',
+      vocab:[{p:'get down to business', m:'本題に入る'}] },
+
+    { id:'t07', cat:'work', len:'long', jp:'先週の会議で決まった内容を、まだ共有できていません。今日中に送ります。', en:"I haven't shared what we decided in last week's meeting yet. I'll send it over by the end of the day.",
+      keys:[['decided','agreed'],['send it over','send it','share']], tip:'「今日中に」は by the end of the day。until today は誤りです。',
+      vocab:[{p:'send it over', m:'（資料などを）送る'},{p:'by the end of the day', m:'今日中に'}] },
+
+    { id:'t08', cat:'idiom', len:'long', jp:'雨が降りそうだから、傘を持っていったほうがいいよ。念のためね。', en:"It looks like it's going to rain, so you should take an umbrella — just in case.",
+      keys:[['looks like','going to rain'],['just in case']], tip:'「念のため」は just in case の定型表現。',
+      vocab:[{p:'just in case', m:'念のため'}] },
+
+    { id:'t09', cat:'idiom', len:'short', jp:'話がかみ合っていない気がする。', en:"I feel like we're not on the same page.",
+      keys:[['on the same page','talking past each other']], tip:'「かみ合わない」は on the same page の否定形が自然。',
+      vocab:[{p:'on the same page', m:'認識が一致している'}] },
+
+    { id:'t10', cat:'money', len:'short', jp:'その値段はちょっと高すぎるかな。', en:"That price is a bit steep for me.",
+      keys:[['a bit steep','too expensive','a little pricey','too much']], tip:'口語では expensive より steep / pricey もよく使います。',
+      vocab:[{p:'a bit steep', m:'ちょっと高すぎる'}] },
+
+    { id:'t11', cat:'schedule', len:'medium', jp:'来週の水曜なら空いてますが、いかがですか。', en:"I'm free next Wednesday — would that work for you?",
+      keys:[['free','available'],['work for you','works for you']], tip:'「いかがですか」は How about you? より Would that work for you? が自然。',
+      vocab:[{p:'work for you', m:'都合が合う'}] },
+
+    { id:'t12', cat:'grammar', len:'medium', jp:'そのアプリ、使い方に慣れるまで少し時間がかかった。', en:"It took me a while to get the hang of that app.",
+      keys:[['get the hang of','get used to'],['a while','some time']], tip:'「コツをつかむ・慣れる」は get the hang of。',
+      vocab:[{p:'get the hang of', m:'コツをつかむ・使い方に慣れる'}] },
+
+    { id:'t13', cat:'work', len:'long', jp:'先に謝っておくと、返信が遅くなるかもしれません。今週は出張でほとんど席にいないんです。', en:"Sorry in advance if I'm slow to reply — I'll be traveling for work and barely at my desk this week.",
+      keys:[['in advance','ahead of time'],['slow to reply','get back to you'],['traveling for work','on a business trip']], tip:'「席にいない」は not in my seat ではなく away from my desk / at my desk。',
+      vocab:[{p:'sorry in advance', m:'先に謝っておくと'},{p:'away from my desk', m:'席を外している'}] },
+
+    { id:'t14', cat:'phrasal', len:'long', jp:'量が多かったので、半分は持ち帰りにしました。明日の昼ごはんにします。', en:"The portion was huge, so I took half of it home. I'll have it for lunch tomorrow.",
+      keys:[['took','to go','leftovers','home'],['lunch tomorrow','for lunch']], tip:'「持ち帰り」は take it home / get it to go。',
+      vocab:[{p:'take it home / to go', m:'持ち帰る'},{p:'portion', m:'（料理の）一人前の量'}] },
+
+    { id:'t15', cat:'idiom', len:'short', jp:'ちょっと調子に乗りすぎたかも。', en:"I think I got a little carried away.",
+      keys:[['carried away','went overboard']], tip:'「調子に乗る」は get carried away。',
+      vocab:[{p:'get carried away', m:'調子に乗る・やりすぎる'}] },
+
+    { id:'t16', cat:'work', len:'medium', jp:'この件については、いったん保留にさせてください。', en:"Let me put this on hold for now.",
+      keys:[['on hold','on the back burner','hold off']], tip:'「保留」は pending より put on hold が口語的。',
+      vocab:[{p:'put on hold', m:'いったん保留にする'}] },
+
+    { id:'t17', cat:'schedule', len:'medium', jp:'思ったより時間がかかりそうなので、予定を組み直します。', en:"It's going to take longer than I expected, so I'll rework the schedule.",
+      keys:[['than I expected','than expected'],['rework','redo','rearrange','reschedule']], tip:'「思ったより」は than I expected。',
+      vocab:[{p:'than I expected', m:'思ったより'},{p:'rework the schedule', m:'予定を組み直す'}] },
+
+    { id:'t19', cat:'decline', len:'short', jp:'それ、ちょっと考えさせて。', en:"Let me sleep on it.",
+      keys:[['sleep on it','think it over','think about it']], tip:'「一晩考える」は sleep on it。think about it より自然な口語です。',
+      vocab:[{p:'sleep on it', m:'（即答せず）ちょっと考える'}] },
+
+    { id:'t20', cat:'work', len:'short', jp:'今ちょっと手が離せない。', en:"I'm tied up at the moment.",
+      keys:[['tied up','in the middle of','swamped']], tip:'「手が離せない」は busy より tied up が自然です。',
+      vocab:[{p:'be tied up', m:'手が離せない・ふさがっている'}] },
+
+    { id:'t21', cat:'work', len:'medium', jp:'この前の話、その後どうなった？', en:"What ever came of that thing we talked about?",
+      keys:[['came of','happened with','how did it go']], tip:'「その後どうなった」は what came of / how did it go。',
+      vocab:[{p:'come of', m:'（物事が）どうなる・結果として生じる'}] },
+
+    { id:'t22', cat:'work', len:'medium', jp:'とりあえず今日はここまでにしましょう。', en:"Let's call it a day for now.",
+      keys:[['call it a day','wrap up','stop here']], tip:'「切り上げる」は call it a day の定型表現。',
+      vocab:[{p:'call it a day', m:'今日はここまでにする'}] },
+
+    { id:'t23', cat:'idiom', len:'medium', jp:'思い出せそうで思い出せない。', en:"It's on the tip of my tongue.",
+      keys:[['tip of my tongue','can\u2019t quite remember','almost remember']], tip:'「喉まで出かかっている」は on the tip of my tongue。',
+      vocab:[{p:'on the tip of my tongue', m:'喉まで出かかっている'}] },
+
+    { id:'t24', cat:'idiom', len:'short', jp:'それは大げさだと思うよ。', en:"I think that's blowing it out of proportion.",
+      keys:[['out of proportion','overreacting','exaggerating']], tip:'「大げさにする」は blow it out of proportion。',
+      vocab:[{p:'blow it out of proportion', m:'大げさに騒ぎ立てる'}] },
+
+    { id:'t25', cat:'grammar', len:'long', jp:'まだ決まっていないけれど、たぶん来月あたりに引っ越すことになりそうです。', en:"Nothing is set in stone yet, but I'll probably end up moving sometime next month.",
+      keys:[['set in stone','nothing is decided','not decided yet'],['end up']], tip:'「〜することになりそう」は end up -ing。「確定ではない」は not set in stone。',
+      vocab:[{p:'set in stone', m:'（決定が）確定している'},{p:'end up -ing', m:'結局〜することになる'}] },
+
+    { id:'t26', cat:'work', len:'long', jp:'間違えて別のファイルを送ってしまいました。改めて正しいものを添付します。', en:"I sent you the wrong file by mistake. I'm attaching the correct one now.",
+      keys:[['by mistake','the wrong file','accidentally'],['attach','attaching']], tip:'「添付する」は attach。send with は誤りです。',
+      vocab:[{p:'by mistake', m:'誤って・間違えて'},{p:'attach', m:'（ファイルを）添付する'}] },
+
+    { id:'t27', cat:'phrasal', len:'short', jp:'あとで折り返します。', en:"I'll get back to you later.",
+      keys:[['get back to you','call you back']], tip:'「折り返す」は get back to you / call you back。',
+      vocab:[{p:'get back to you', m:'折り返し連絡する'}] },
+
+    { id:'t28', cat:'money', len:'medium', jp:'味は悪くないけど、値段のわりにはいまいちかな。', en:"It tastes fine, but it's not really worth the price.",
+      keys:[['worth the price','for the price','not worth']], tip:'「値段のわりに」は for the price / worth the price。',
+      vocab:[{p:'worth the price', m:'値段に見合う'}] },
+
+    { id:'t29', cat:'work', len:'medium', jp:'念のため確認ですが、明日は10時開始で合っていますか。', en:"Just to confirm, we're starting at ten tomorrow, right?",
+      keys:[['just to confirm','just to make sure','just checking']], tip:'「念のため確認ですが」は Just to confirm / Just to make sure。',
+      vocab:[{p:'just to confirm', m:'念のため確認ですが'}] },
+
+    { id:'t30', cat:'grammar', len:'long', jp:'最初は難しく感じましたが、慣れてしまえばそれほどでもありませんでした。', en:"It felt difficult at first, but once I got used to it, it wasn't that bad.",
+      keys:[['at first'],['got used to','get used to'],['not that bad','wasn\u2019t that bad']], tip:'「慣れてしまえば」は once I got used to it。',
+      vocab:[{p:'once I got used to it', m:'慣れてしまえば'},{p:'not that bad', m:'思ったほどではない'}] },
+
+    { id:'t31', cat:'money', len:'short', jp:'ここは私が出すよ。', en:"This one's on me.",
+      keys:[['on me','i\u2019ll get this','i\u2019ll pay']], tip:'「おごる」は I pay より It\u2019s on me が自然です。',
+      vocab:[{p:"it's on me", m:'ここは私のおごり'}] },
+    { id:'t32', cat:'money', len:'medium', jp:'あとで精算するので、立て替えておいてもらえますか。', en:"Could you cover it for now? I'll pay you back later.",
+      keys:[['cover it','front the money','spot me'],['pay you back']], tip:'「立て替える」は cover / front、「返す」は pay back。',
+      vocab:[{p:'cover it for now', m:'いったん立て替える'},{p:'pay you back', m:'（お金を）返す'}] },
+    { id:'t33', cat:'money', len:'long', jp:'思ったより高くついたので、次はもう少し安いところにしませんか。', en:"It ended up costing more than I expected, so why don't we go somewhere cheaper next time?",
+      keys:[['ended up costing','more than i expected','cost more'],['somewhere cheaper','a cheaper place']], tip:'「〜高くついた」は end up costing。',
+      vocab:[{p:'end up costing', m:'結果的に〜かかる'}] },
+    { id:'t34', cat:'request', len:'short', jp:'ちょっと手伝ってもらえない？', en:"Could you give me a hand?",
+      keys:[['give me a hand','help me out','lend me a hand']], tip:'「手を貸す」は give a hand / help out。',
+      vocab:[{p:'give me a hand', m:'手を貸す・手伝う'}] },
+    { id:'t35', cat:'request', len:'medium', jp:'お手数ですが、もう一度確認していただけますか。', en:"Sorry to trouble you, but could you double-check it once more?",
+      keys:[['sorry to trouble you','sorry to bother you'],['double-check','check it again']], tip:'「お手数ですが」は Sorry to trouble you。',
+      vocab:[{p:'sorry to trouble you', m:'お手数ですが'},{p:'double-check', m:'再確認する'}] },
+    { id:'t36', cat:'request', len:'long', jp:'急ぎではないので、時間のあるときに目を通しておいてもらえると助かります。', en:"There's no rush, so it would help if you could look it over whenever you have time.",
+      keys:[['no rush','not urgent'],['look it over','take a look']], tip:'「急ぎではない」は There\u2019s no rush、「目を通す」は look over。',
+      vocab:[{p:'there\u2019s no rush', m:'急ぎではありません'},{p:'look it over', m:'ざっと目を通す'}] },
+    { id:'t37', cat:'decline', len:'short', jp:'今回は遠慮しておきます。', en:"I think I'll pass this time.",
+      keys:[['i\u2019ll pass','pass this time','sit this one out']], tip:'「遠慮する」は refuse ではなく pass。',
+      vocab:[{p:'I\u2019ll pass', m:'今回は遠慮します'}] },
+    { id:'t38', cat:'decline', len:'medium', jp:'あいにくその日は先約があります。', en:"Unfortunately, I already have plans that day.",
+      keys:[['already have plans','have a prior commitment','something else on']], tip:'「先約」は have plans / prior commitment。',
+      vocab:[{p:'already have plans', m:'先約がある'}] },
+    { id:'t39', cat:'decline', len:'long', jp:'せっかく誘ってもらったのに申し訳ないのですが、今月は難しそうです。来月ならぜひ。', en:"I really appreciate the invite, but this month is looking tough for me. I'd love to next month though.",
+      keys:[['appreciate the invite','thanks for inviting'],['looking tough','not going to work','difficult']], tip:'「せっかく誘ってもらったのに」は appreciate the invite で受ける。',
+      vocab:[{p:'appreciate the invite', m:'誘ってくれてありがとう'},{p:'looking tough', m:'厳しそう'}] },
+    { id:'t40', cat:'phrasal', len:'short', jp:'そろそろ出ないと間に合わないよ。', en:"We'd better head out soon or we won't make it.",
+      keys:[['head out','get going','take off'],['make it']], tip:'「出発する」は head out / get going。',
+      vocab:[{p:'head out / get going', m:'そろそろ出る'}] },
+    { id:'t41', cat:'phrasal', len:'medium', jp:'駅まで迎えに行こうか？', en:"Do you want me to pick you up at the station?",
+      keys:[['pick you up']], tip:'「迎えに行く」は go to meet ではなく pick up。',
+      vocab:[{p:'pick you up', m:'（車で）迎えに行く'}] },
+    { id:'t42', cat:'phrasal', len:'medium', jp:'話が長くなりそうなので、また今度にしよう。', en:"This is going to run long, so let's pick it up another time.",
+      keys:[['run long','take a while'],['pick it up','another time','some other time']], tip:'「（話を）また続ける」は pick it up。',
+      vocab:[{p:'pick it up another time', m:'続きはまた今度にする'}] },
+    { id:'t43', cat:'grammar', len:'short', jp:'彼は昨日からずっとそれに取り組んでいる。', en:"He has been working on it since yesterday.",
+      keys:[['has been working','working on it'],['since yesterday']], tip:'「ずっと〜している」は現在完了進行形。since は起点、for は期間。',
+      vocab:[{p:'have been -ing since', m:'〜からずっと…している'}] },
+    { id:'t44', cat:'grammar', len:'medium', jp:'その資料はもう部長に共有されています。', en:"That document has already been shared with the manager.",
+      keys:[['has been shared','was shared'],['with the manager','with']], tip:'share は share A with B。share to は誤りです。',
+      vocab:[{p:'share A with B', m:'AをBに共有する'}] },
+    { id:'t45', cat:'grammar', len:'long', jp:'もっと早く言ってくれていれば、予定を変えられたのに。', en:"If you had told me earlier, I could have changed my plans.",
+      keys:[['if you had told','had told me'],['could have changed','would have changed']], tip:'過去の事実に反する仮定は仮定法過去完了。',
+      vocab:[{p:'If you had told me...', m:'言ってくれていれば（仮定法過去完了）'}] },
+    { id:'t46', cat:'schedule', len:'medium', jp:'来週いっぱいまでに提出すれば大丈夫です。', en:"You have until the end of next week to submit it.",
+      keys:[['until the end of','by the end of'],['submit','turn it in']], tip:'期限は by、継続の終点は until。ここは have until が自然。',
+      vocab:[{p:'have until ...', m:'〜までに（猶予がある）'}] },
+
+    { id:'t18', cat:'idiom', len:'long', jp:'ずっと気になっていたお店にやっと行けました。並んだ甲斐がありましたね。', en:"I finally made it to the restaurant I'd been curious about. It was worth the wait in line.",
+      keys:[['finally','made it'],['worth the wait','worth it']], tip:'「甲斐があった」は worth it / worth the wait。',
+      vocab:[{p:'worth the wait', m:'待った甲斐があった'},{p:'made it to', m:'（やっと）行けた'}] }
+  ];
+
+  var SEED_BANK = [
+    { id:'b1', phrase:'push back / reschedule for', meaning:'予定を後ろに延期する / 〜に日程変更する', category:'recall', next:'今日 (SRS Due)', streak:0 },
+    { id:'b2', phrase:'reply to me by [date]',      meaning:'〜までに返信する（期限のby / 自動詞reply to）', category:'recall', next:'今日 (SRS Due)', streak:0 },
+    { id:'b3', phrase:'attend the meeting',         meaning:'会議に出席する（attendは他動詞・前置詞不要）', category:'mastered', next:'6日後', streak:2 }
+  ];
+
+  /* ============ state ============ */
+  function defaultState() {
+    return { bank: SEED_BANK.slice(), sessions: {}, phase: 1, filter: 'all', gen: { free: [], translate: [] } };
   }
 
-  /* ============================ クイズ ============================ */
-  function viewQuizMenu(){
-    const cats = Object.keys(QUIZZES);
-    app.innerHTML = header() + `
-      <button class="back" data-go="home">← 道場の入口へ</button>
-      <div class="section-h"><h2>クイズ稽古</h2><span class="n">分野を選ぶ</span></div>
-      <div class="grid two">
-        ${cats.map(c=>`<button class="card" data-quiz="${esc(c)}">
-          <div class="eyebrow">${QUIZZES[c].length}問</div>
-          <h3>${esc(c)}</h3>
-          <p>${esc(c)}に関する一問一答で実戦力を確認する。</p>
-        </button>`).join("")}
-        <button class="card" data-quiz="__ALL__">
-          <div class="eyebrow">腕試し</div>
-          <h3>全分野ランダム</h3>
-          <p>全分野からシャッフル出題。総合力を試す。</p>
-        </button>
-      </div>`;
-    bindGo();
-    app.querySelectorAll("[data-quiz]").forEach(b=>b.onclick=()=>startQuiz(b.getAttribute("data-quiz")));
+  // 静的プール + AI生成分
+  function freePool() { return FREE_POOL.concat((state.gen && state.gen.free) || []); }
+  function trPool()   { return TR_POOL.concat((state.gen && state.gen.translate) || []); }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p && Array.isArray(p.bank) && p.sessions) {
+          return {
+            bank: p.bank, sessions: p.sessions, phase: p.phase || 1, filter: 'all',
+            gen: (p.gen && Array.isArray(p.gen.free)) ? p.gen : { free: [], translate: [] }
+          };
+        }
+      }
+    } catch (e) { /* 壊れたJSON / 保存不可 → 初期値で継続 */ }
+    return defaultState();
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { console.warn('保存できませんでした。今回のセッション限りになります。', e); }
   }
 
-  let quiz = null;
-  function shuffleQuestion(Q){
-    const order = Q.a.map((_,i)=>i);
-    for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
-    const a = order.map(i=>Q.a[i]);
-    const posOf = {}; order.forEach((orig,np)=>{posOf[orig]=np;});
-    const c = Array.isArray(Q.c) ? Q.c.map(o=>posOf[o]).sort((x,y)=>x-y) : posOf[Q.c];
-    return Object.assign({}, Q, {a:a, c:c});
+  var state = load();
+  var TODAY = todayKey();
+
+  /* ============ 出題ロジック ============ */
+  function pick(pool, seed, taken) {
+    // seed から開始して、未使用のものを順に選ぶ（プールを一巡したら再利用）
+    var n = pool.length, i, cand;
+    for (i = 0; i < n; i++) {
+      cand = pool[(seed + i) % n];
+      if (taken.indexOf(cand.id) === -1) return cand;
+    }
+    return pool[seed % n];
   }
-  function startQuiz(cat){
-    let qs;
-    if(cat==="__ALL__"){ qs = Object.values(QUIZZES).flat().slice(); }
-    else { qs = QUIZZES[cat].slice(); }
-    for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}
-    qs = qs.map(shuffleQuestion);
-    quiz = {cat, qs, i:0, correct:0, locked:false, gained:0, sel:[]};
-    go("quiz");
+
+  function buildRound(dateKey, round) {
+    var sess = state.sessions[dateKey];
+    var taken = sess ? sess.items.map(function (it) { return it.qid; }) : [];
+    var seed = hashStr(dateKey) + round * 7;
+
+    // 単元カバレッジにもとづいて出題する（未習の単元 → 弱点の単元 の順）
+    var used = usedIds();
+    taken.forEach(function (id) { used[id] = 1; });
+
+    var order = unitPriority().map(function (c) { return c.id; });
+    if (!order.length) order = UNITS.map(function (u) { return u.id; });
+    // seed で開始位置をずらし、同じ単元ばかりが続かないようにする
+    var rot = order.slice(seed % order.length).concat(order.slice(0, seed % order.length));
+
+    var f = pickByUnit(freePool(), rot, used);
+    used[f.id] = 1;
+    var t1 = pickByUnit(trPool(), rot, used);
+    used[t1.id] = 1;
+    // 2問目は別単元を優先する
+    var rot2 = rot.filter(function (u) { return u !== t1.cat; }).concat([t1.cat]);
+    var t2 = pickByUnit(trPool(), rot2, used);
+
+    return [
+      { qid: f.id,  type: 'free',      answer: '', score: null, round: round },
+      { qid: t1.id, type: 'translate', answer: '', score: null, round: round },
+      { qid: t2.id, type: 'translate', answer: '', score: null, round: round }
+    ];
   }
-  function viewQuiz(){
-    const Q = quiz.qs[quiz.i];
-    const multi = Array.isArray(Q.c);
-    const lv = Q.lv || "標準";
-    const badge = lv==="難"
-      ? `<span style="background:#FBECEC;color:var(--crimson-d);border:1px solid var(--red-soft);border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;margin-left:6px">難問 計算</span>`
-      : lv==="複数"
-      ? `<span style="background:#EAF0F5;color:var(--slate);border:1px solid #C9D6DF;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;margin-left:6px">複数選択</span>`
-      : "";
-    app.innerHTML = header() + `
-      <button class="back" data-go="quizmenu">← 分野選択へ</button>
-      <div class="qwrap">
-        <div class="qmeta"><span>${esc(quiz.cat==="__ALL__"?"全分野ランダム":quiz.cat)}${badge}</span><span>第 ${quiz.i+1} / ${quiz.qs.length} 問</span></div>
-        <div class="qtext">${Q.q}${multi?` <span style="font-size:13px;color:var(--ink2);font-weight:600">（あてはまるものをすべて選ぶ）</span>`:""}</div>
-        <div id="opts">
-          ${Q.a.map((opt,idx)=>`<button class="opt" data-i="${idx}"><span class="mk">${"ABCDE"[idx]}</span>${esc(opt)}</button>`).join("")}
-        </div>
-        ${multi?`<div class="row" style="margin-top:4px"><button class="btn" id="submitMulti" disabled>回答する</button></div>`:""}
-        <div id="after"></div>
-      </div>`;
-    bindGo();
-    if(multi){
-      app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>toggleSel(parseInt(b.getAttribute("data-i"),10)));
-      $("submitMulti").onclick = submitMulti;
+
+  function ensureSession(dateKey) {
+    if (!state.sessions[dateKey]) {
+      state.sessions[dateKey] = { rounds: 1, items: buildRound(dateKey, 1), phase: state.phase };
+      save();
+    }
+    return state.sessions[dateKey];
+  }
+
+  function addRound() {
+    var sess = ensureSession(TODAY);
+    sess.rounds += 1;
+    sess.items = sess.items.concat(buildRound(TODAY, sess.rounds));
+    save();
+  }
+
+  function questionOf(item) {
+    var pool = item.type === 'free' ? freePool() : trPool();
+    for (var i = 0; i < pool.length; i++) { if (pool[i].id === item.qid) return pool[i]; }
+    return null;
+  }
+
+  /* ============ 採点（簡易ヒューリスティック） ============ */
+  function normalize(s) {
+    return ' ' + String(s).toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
+      .replace(/[^a-z0-9'\s]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  }
+  function hasAny(norm, variants) {
+    for (var i = 0; i < variants.length; i++) {
+      if (norm.indexOf(' ' + normalize(variants[i]).trim() + ' ') !== -1) return true;
+    }
+    return false;
+  }
+  function wordCount(s) { var t = String(s).trim(); return t ? t.split(/\s+/).filter(Boolean).length : 0; }
+
+  function grade(item) {
+    var q = questionOf(item);
+    var text = (item.answer || '').trim();
+    if (!q || !text) return { score: 0, hits: [], misses: [], notes: ['未解答です。'] };
+
+    var norm = normalize(text);
+    var groups = item.type === 'free'
+      ? q.reqs.map(function (r, i) { return { label: '要件' + (i + 1), variants: [].concat.apply([], r.keys) }; })
+      : q.keys.map(function (k, i) { return { label: 'キー表現' + (i + 1), variants: k }; });
+
+    var hits = [], misses = [];
+    groups.forEach(function (g) { (hasAny(norm, g.variants) ? hits : misses).push(g); });
+
+    var keyScore = groups.length ? (hits.length / groups.length) : 1;   // 70点分
+    var notes = [];
+
+    // 長さの妥当性（15点分）
+    var range = LEN_RANGE[q.len] || LEN_RANGE.medium;
+    var wc = wordCount(text), lenScore;
+    if (wc < range[0]) { lenScore = Math.max(0, wc / range[0]); notes.push('もう少し情報を足しましょう（目安 ' + range[0] + '〜' + range[1] + ' words / 現在 ' + wc + '）。'); }
+    else if (wc > range[1] * 1.6) { lenScore = 0.6; notes.push('やや冗長です。要点を絞ると自然になります。'); }
+    else { lenScore = 1; }
+
+    // 体裁（15点分）
+    var formScore = 1;
+    if (!/^[A-Z"']/.test(text)) { formScore -= 0.4; notes.push('文頭は大文字で始めましょう。'); }
+    if (!/[.!?]\s*$/.test(text)) { formScore -= 0.3; notes.push('文末に句読点（. ! ?）を付けましょう。'); }
+    if (/[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) { formScore -= 0.6; notes.push('日本語が残っています。'); }
+    formScore = Math.max(0, formScore);
+
+    // AI採点（ルーブリック基準）と点数感覚を近づけるための配分。
+    // 簡易採点では文法・自然さを判定できないため、その分は減点せず中立に扱う。
+    var score = Math.round(keyScore * 55 + lenScore * 20 + formScore * 25);
+    score = Math.max(0, Math.min(100, score));
+
+    if (misses.length) notes.unshift('狙いのキー表現のうち ' + misses.length + ' 個が使われていません。');
+    else notes.unshift('狙いのキー表現をすべて使えています。');
+
+    return { score: score, hits: hits, misses: misses, notes: notes };
+  }
+
+
+  /* ============ AI添削（BYOK: キーはブラウザ内のみ） ============ */
+  var KEY_STORE = 'engiflow:key';
+  var MODEL_STORE = 'engiflow:model';
+  var MODELS = [
+    { id: 'claude-sonnet-5',            label: 'Claude Sonnet 5 — 精度重視（推奨）', note: '$2 / $10 per Mtok' },
+    { id: 'claude-haiku-4-5-20251001',  label: 'Claude Haiku 4.5 — 低コスト・高速',  note: '$1 / $5 per Mtok' }
+  ];
+  var lastAiError = '';
+
+  // TOEFL 2026 ライティング（Write an Email / Academic Discussion）のルーブリックを参考にした4観点。
+  // 各観点を0〜5のバンドで評価し、重み付けして100点に換算する。
+
+  // 学習の体系。出題はこの単元を巡回し、未習・弱点の単元を優先する。
+  var UNITS = [
+    { id:'phrasal',  name:'句動詞（移動・立ち寄る）',   desc:'go / come の直訳から抜け、head out, stop by, drop off などで表す' },
+    { id:'request',  name:'依頼・お願い',               desc:'please 一辺倒をやめ、Would you mind / Could you などで頼む' },
+    { id:'decline',  name:'断り・延期・謝罪',           desc:'できない・遅れる・延ばしたいを角を立てずに伝える' },
+    { id:'schedule', name:'予定・日程・期限',           desc:'until と by の使い分け、都合を聞く、日程を動かす' },
+    { id:'money',    name:'お金・費用・割り勘',         desc:'split, chip in, worth the price など金銭にまつわる口語' },
+    { id:'work',     name:'職場の連絡・報告',           desc:'共有・確認・保留・本題に入るなど業務連絡の定型' },
+    { id:'idiom',    name:'日常の慣用表現',             desc:'せっかく・念のため・大げさ など単語対応のない日本語' },
+    { id:'grammar',  name:'直訳しやすい文法',           desc:'時制、自動詞と他動詞、end up -ing などの構文' }
+  ];
+  var UNIT_BY_ID = {};
+  UNITS.forEach(function (u) { UNIT_BY_ID[u.id] = u; });
+  function unitName(id) { return (UNIT_BY_ID[id] || {}).name || 'その他'; }
+
+  var RUBRIC = [
+    { key: 'task',    label: '課題達成',      weight: 30, hint: '要件をすべて満たし、具体的に書けているか' },
+    { key: 'grammar', label: '文法・語法',    weight: 30, hint: '時制・語法・冠詞などの正確さ' },
+    { key: 'lexis',   label: '語彙・自然さ',  weight: 25, hint: '直訳を脱し、場面に合う自然な表現か' },
+    { key: 'organization', label: '構成・トーン', weight: 15, hint: '流れの分かりやすさと相手に合った丁寧さ' }
+  ];
+
+  function bandsToScore(c) {
+    if (!c) return null;
+    var sum = 0, ok = true;
+    RUBRIC.forEach(function (r) {
+      var b = c[r.key] && typeof c[r.key].band !== 'undefined' ? Number(c[r.key].band) : NaN;
+      if (isNaN(b)) { ok = false; return; }
+      sum += Math.max(0, Math.min(5, b)) * r.weight;
+    });
+    return ok ? Math.round(sum / 5) : null;
+  }
+
+
+  function getKey()   { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
+  function setKeyVal(v) { try { if (v) localStorage.setItem(KEY_STORE, v); else localStorage.removeItem(KEY_STORE); } catch (e) { } }
+  function getModel() { try { return localStorage.getItem(MODEL_STORE) || MODELS[0].id; } catch (e) { return MODELS[0].id; } }
+  function setModel(v) { try { localStorage.setItem(MODEL_STORE, v); } catch (e) { } }
+
+  var AI_SYSTEM = 'You are an experienced English writing coach for Japanese learners. ' +
+    'You always reply with a single valid JSON object and nothing else — no markdown code fences, no commentary before or after.';
+
+  function buildAiPrompt(item) {
+    var q = questionOf(item);
+    var keys = item.type === 'free'
+      ? q.reqs.map(function (r) { return r.keys.map(function (k) { return k[0]; }).join(' / '); })
+      : q.keys.map(function (k) { return k.join(' / '); });
+    var promptJp = item.type === 'free'
+      ? q.title + '\n伝えるべき要件:\n' + q.reqs.map(function (r, i) { return (i + 1) + '. ' + r.text; }).join('\n')
+      : q.jp;
+    var modelAns = item.type === 'free' ? q.casual : q.en;
+    var range = LEN_RANGE[q.len];
+
+    return '【課題タイプ】' + (item.type === 'free' ? '自由英作文' : '和文英訳') + '\n' +
+      '【出題（日本語）】\n' + promptJp + '\n\n' +
+      '【模範解答（参考）】\n' + modelAns + '\n\n' +
+      '【この問題で身につけたいキー表現】\n' + keys.join('\n') + '\n\n' +
+      '【想定される長さ】' + range[0] + '〜' + range[1] + ' words\n\n' +
+      '【学習者の解答】\n' + (item.answer || '（未解答）') + '\n\n' +
+      '【採点方針】\n' +
+      'TOEFLライティングの採点基準に準じます。次の4観点をそれぞれ0〜5のバンドで評価してください。\n' +
+      '- task（課題達成）: 求められた要件をすべて満たし、具体的に述べられているか\n' +
+      '- grammar（文法・語法）: 時制、語法、冠詞、前置詞などの正確さ\n' +
+      '- lexis（語彙・自然さ）: 日本語からの直訳を脱し、場面にふさわしい自然な表現が使えているか\n' +
+      '- organization（構成・トーン）: 流れの分かりやすさと、相手・場面に合った丁寧さ（レジスター）\n\n' +
+      '【バンドの目安】\n' +
+      '5 = ほぼ完全。誤りがあってもごく些細で、理解を妨げない\n' +
+      '4 = 良好。軽微な誤りはあるが、意図は明確に伝わる\n' +
+      '3 = 概ね伝わる。目立つ誤りや不自然さがいくつかある\n' +
+      '2 = 部分的にしか伝わらない。誤りが理解を妨げている\n' +
+      '1 = ほとんど伝わらない\n' +
+      '0 = 無解答、または課題と無関係\n\n' +
+      '【重要】制限時間内に書かれた「初稿」として評価してください。' +
+      '意味の伝達を妨げない軽微な誤りは減点しすぎないでください。' +
+      '一方で、日本語の直訳になっている箇所は lexis で厳しめに見てください。\n\n' +
+      '次のJSON形式で返してください。説明文は日本語、英文は英語で書いてください。\n' +
+      '{\n' +
+      '  "criteria": {\n' +
+      '    "task":         {"band": 0-5の数値, "comment": "日本語で1文"},\n' +
+      '    "grammar":      {"band": 0-5の数値, "comment": "日本語で1文"},\n' +
+      '    "lexis":        {"band": 0-5の数値, "comment": "日本語で1文"},\n' +
+      '    "organization": {"band": 0-5の数値, "comment": "日本語で1文"}\n' +
+      '  },\n' +
+      '  "summary": "全体講評を日本語で1〜2文",\n' +
+      '  "corrected": "学習者の意図を保ったまま自然な英語に書き直した全文",\n' +
+      '  "issues": [{"original": "学習者の原文から該当箇所を抜粋", "suggestion": "修正後の表現", "reason": "なぜそうなるかを日本語で1文"}],\n' +
+      '  "good": ["よくできている点を日本語で。最大3件"],\n' +
+      '  "vocab": [{"p": "この解答から学ぶべき英語表現", "m": "日本語の意味"}]\n' +
+      '}\n' +
+      'issues は最大5件、vocab は最大4件。解答が未記入や的外れな場合も、バンドは正直に付けてください。';
+  }
+
+  function parseAiJson(text) {
+    var t = String(text).trim().replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '').trim();
+    var a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a !== -1 && b !== -1) t = t.slice(a, b + 1);
+    return JSON.parse(t);
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function aiGradeOne(item, key, model) {
+    return fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: model,
+        max_tokens: 4000,
+        system: AI_SYSTEM,
+        messages: [{ role: 'user', content: buildAiPrompt(item) }]
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) {
+          var msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+          if (res.status === 401) msg = 'APIキーが正しくないか、無効化されています。';
+          if (res.status === 429) msg = 'リクエストが集中しています（レート制限）。';
+          if (res.status === 400 && /credit|balance/i.test(msg)) msg = 'クレジット残高が不足しています。';
+          if (res.status >= 500) msg = 'サーバー側が一時的に混雑しています。';
+          var err = new Error(msg);
+          err.status = res.status;
+          // 429 と 5xx は時間をおけば成功しうる
+          err.retryable = (res.status === 429 || res.status === 529 || res.status >= 500);
+          throw err;
+        }
+        if (data.stop_reason === 'max_tokens') {
+          var e2 = new Error('応答が長すぎて途中で切れました。');
+          e2.retryable = false;
+          throw e2;
+        }
+        var text = (data.content || []).map(function (c) { return c.type === 'text' ? c.text : ''; }).join('');
+        var j;
+        try { j = parseAiJson(text); }
+        catch (e) {
+          var e3 = new Error('AIの応答を解析できませんでした。');
+          e3.retryable = true;   // 一度きりの揺らぎのことが多いので再試行する
+          throw e3;
+        }
+        var crit = j.criteria || null;
+        var fromBands = bandsToScore(crit);
+        return {
+          criteria: crit,
+          // 総合点はバンドから自前で計算する（モデルごとの点数の揺れを避けるため）
+          score: fromBands !== null ? fromBands : Math.max(0, Math.min(100, Math.round(Number(j.score) || 0))),
+          summary: String(j.summary || ''),
+          corrected: String(j.corrected || ''),
+          issues: Array.isArray(j.issues) ? j.issues.slice(0, 5) : [],
+          good: Array.isArray(j.good) ? j.good.slice(0, 3) : [],
+          vocab: Array.isArray(j.vocab) ? j.vocab.slice(0, 4).filter(function (v) { return v && v.p; }) : []
+        };
+      });
+    });
+  }
+
+  function aiGradeWithRetry(item, key, model, onProgress) {
+    return aiGradeOne(item, key, model).catch(function (err) {
+      if (!err.retryable) throw err;
+      onProgress('retry');
+      return sleep(err.status === 429 ? 4000 : 1500).then(function () {
+        return aiGradeOne(item, key, model);
+      });
+    });
+  }
+
+  // 1問ずつ独立して採点し、失敗した問題だけ簡易採点に落とす
+  function aiGradeAll(items, onProgress) {
+    var key = getKey(), model = getModel(), i = 0, failed = [];
+    function step() {
+      if (i >= items.length) return Promise.resolve(failed);
+      var item = items[i];
+      onProgress(i + 1, items.length, '');
+      return aiGradeWithRetry(item, key, model, function (kind) {
+        if (kind === 'retry') onProgress(i + 1, items.length, '再試行中');
+      }).then(function (r) {
+        item.ai = r; item.score = r.score; item.detail = null;
+      }).catch(function (err) {
+        item.ai = null;
+        item.aiError = (err && err.message) ? err.message : String(err);
+        failed.push(item.aiError);
+      }).then(function () {
+        i++;
+        return i < items.length ? sleep(500).then(step) : step();  // 連続呼び出しの間隔を空ける
+      });
+    }
+    return step();
+  }
+
+  function testKey() {
+    var msg = $('#key-msg');
+    var key = ($('#api-key').value || '').trim() || getKey();
+    if (!key) { msg.textContent = 'キーを入力してください。'; msg.className = 'text-sm font-bold pt-1 text-rose-600'; return; }
+    msg.textContent = '接続テスト中...'; msg.className = 'text-sm font-bold pt-1 text-slate-500';
+    fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json', 'x-api-key': key,
+        'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({ model: getModel(), max_tokens: 16, messages: [{ role: 'user', content: 'Reply with the word: ok' }] })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (res.ok) { msg.textContent = '接続に成功しました。AI添削が使えます。'; msg.className = 'text-sm font-bold pt-1 text-emerald-600'; }
+        else {
+          var m = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+          if (res.status === 401) m = 'APIキーが正しくないか、無効化されています。';
+          msg.textContent = '失敗: ' + m; msg.className = 'text-sm font-bold pt-1 text-rose-600';
+        }
+      });
+    }).catch(function (err) {
+      msg.textContent = '通信に失敗しました（ネットワークまたはCORS）: ' + err.message;
+      msg.className = 'text-sm font-bold pt-1 text-rose-600';
+    });
+  }
+
+  function renderSettings() {
+    var sel = $('#api-model');
+    if (!sel.options.length) {
+      sel.innerHTML = MODELS.map(function (m) {
+        return '<option value="' + m.id + '">' + esc(m.label) + '（' + esc(m.note) + '）</option>';
+      }).join('');
+    }
+    sel.value = getModel();
+    var has = !!getKey();
+    var box = $('#ai-status');
+    box.className = 'rounded-xl border p-4 text-sm font-bold ' +
+      (has ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-600');
+    box.textContent = has
+      ? 'AI添削: 有効（キー登録済み・' + getModel() + '）'
+      : 'AI添削: 無効 — キー未登録のため、キー表現の一致による簡易採点で動作します。';
+    $('#api-key').value = '';
+    $('#api-key').placeholder = has ? '登録済み（変更する場合のみ入力）' : 'sk-ant-...';
+    renderSyncStatus();
+    renderGenStatus();
+  }
+
+
+  /* ============ 端末間同期（GitHub Gist） ============ */
+  var GH_TOKEN_STORE = 'engiflow:ghtoken';
+  var GIST_ID_STORE  = 'engiflow:gistid';
+  var SYNC_AT_STORE  = 'engiflow:syncat';
+  var GIST_FILE = 'engiflow-data.json';
+
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
+
+  function ghToken() { return lsGet(GH_TOKEN_STORE); }
+  function gistId()  { return lsGet(GIST_ID_STORE); }
+  function syncEnabled() { return !!ghToken(); }
+
+  // 両端末の記録を統合する（どちらかを捨てない）
+  function mergeState(local, remote) {
+    if (!remote || typeof remote !== 'object') return local;
+    var out = { bank: [], sessions: {}, phase: Math.max(local.phase || 1, remote.phase || 1), filter: local.filter || 'all',
+                gen: { free: [], translate: [] } };
+
+    // 生成済み問題は id で重複を除いて統合
+    ['free', 'translate'].forEach(function (kind) {
+      var seenG = {};
+      (((local.gen || {})[kind]) || []).concat(((remote.gen || {})[kind]) || []).forEach(function (q) {
+        if (!q || !q.id || seenG[q.id]) return;
+        seenG[q.id] = 1; out.gen[kind].push(q);
+      });
+    });
+
+    // 表現バンク: idで突き合わせ、更新時刻が新しい方を採用
+    var byId = {};
+    (remote.bank || []).concat(local.bank || []).forEach(function (b) {
+      if (!b || !b.id) return;
+      var prev = byId[b.id];
+      if (!prev || (b.u || 0) >= (prev.u || 0)) byId[b.id] = b;
+    });
+    Object.keys(byId).forEach(function (k) { out.bank.push(byId[k]); });
+
+    // セッション: 日付ごとに、問題(qid+round)単位で統合
+    var dates = {};
+    Object.keys(remote.sessions || {}).forEach(function (d) { dates[d] = 1; });
+    Object.keys(local.sessions || {}).forEach(function (d) { dates[d] = 1; });
+
+    Object.keys(dates).forEach(function (d) {
+      var L = (local.sessions || {})[d], R = (remote.sessions || {})[d];
+      if (!L) { out.sessions[d] = R; return; }
+      if (!R) { out.sessions[d] = L; return; }
+      var map = {}, order = [];
+      function absorb(items) {
+        (items || []).forEach(function (it) {
+          var k = it.qid + '#' + (it.round || 1);
+          if (!map[k]) { map[k] = it; order.push(k); return; }
+          var cur = map[k];
+          // 採点済み > 未採点、両方採点済みならAI採点を優先
+          var curRank = (cur.ai ? 2 : 0) + (typeof cur.score === 'number' ? 1 : 0);
+          var newRank = (it.ai ? 2 : 0) + (typeof it.score === 'number' ? 1 : 0);
+          if (newRank > curRank) map[k] = it;
+        });
+      }
+      absorb(L.items); absorb(R.items);
+      out.sessions[d] = {
+        rounds: Math.max(L.rounds || 1, R.rounds || 1),
+        phase: L.phase || R.phase || 1,
+        items: order.map(function (k) { return map[k]; })
+      };
+    });
+    return out;
+  }
+
+  function ghFetch(url, opt) {
+    opt = opt || {};
+    opt.headers = {
+      'Authorization': 'Bearer ' + ghToken(),
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+    return fetch(url, opt).then(function (res) {
+      return res.text().then(function (t) {
+        var data = null;
+        try { data = JSON.parse(t); } catch (e) { }
+        if (!res.ok) {
+          var msg = (data && data.message) || ('HTTP ' + res.status);
+          if (res.status === 401) msg = 'トークンが無効です。';
+          if (res.status === 403) msg = '権限が足りません（Gist権限を確認してください）。';
+          if (res.status === 404) msg = 'Gistが見つかりません。IDを確認してください。';
+          throw new Error(msg);
+        }
+        return data;
+      });
+    });
+  }
+
+  function payload() {
+    return JSON.stringify({ bank: state.bank, sessions: state.sessions, phase: state.phase, gen: state.gen, v: 3 });
+  }
+
+  function syncNow(silent) {
+    if (!syncEnabled()) return Promise.resolve(false);
+    var id = gistId();
+
+    function push(gid) {
+      var files = {}; files[GIST_FILE] = { content: payload() };
+      return ghFetch('https://api.github.com/gists/' + gid, {
+        method: 'PATCH', body: JSON.stringify({ files: files })
+      });
+    }
+
+    function create() {
+      var files = {}; files[GIST_FILE] = { content: payload() };
+      return ghFetch('https://api.github.com/gists', {
+        method: 'POST',
+        body: JSON.stringify({ description: 'EngiFlow learning data', public: false, files: files })
+      }).then(function (g) { lsSet(GIST_ID_STORE, g.id); return g; });
+    }
+
+    var p = id
+      ? ghFetch('https://api.github.com/gists/' + id).then(function (g) {
+          var f = g.files && g.files[GIST_FILE];
+          if (f && f.content) {
+            try { state = mergeState(state, JSON.parse(f.content)); save(); } catch (e) { }
+          }
+          return push(id);
+        })
+      : create();
+
+    return p.then(function () {
+      lsSet(SYNC_AT_STORE, new Date().toISOString());
+      if (!silent) { renderSettings(); }
+      renderQuestions(); renderBank(); renderDashboard();
+      return true;
+    });
+  }
+
+  function renderSyncStatus() {
+    var box = $('#sync-status'); if (!box) return;
+    var on = syncEnabled(), at = lsGet(SYNC_AT_STORE);
+    box.className = 'rounded-xl border p-4 text-sm font-bold ' +
+      (on ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-600');
+    box.textContent = on
+      ? '同期: 有効' + (gistId() ? '（Gist ID: ' + gistId().slice(0, 8) + '…）' : '（未作成）') +
+        (at ? ' ・ 最終同期 ' + new Date(at).toLocaleString('ja-JP') : '')
+      : '同期: 無効 — この端末のブラウザ内にのみ保存されます。';
+    var t = $('#gh-token'); if (t) { t.value = ''; t.placeholder = on ? '登録済み（変更する場合のみ入力）' : 'ghp_... / github_pat_...'; }
+    var g = $('#gist-id'); if (g) g.value = gistId();
+  }
+
+  /* ---- 手動バックアップ ---- */
+  function exportData() {
+    var blob = new Blob([payload()], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'engiflow-' + todayKey() + '.json';
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    var m = $('#io-msg'); m.textContent = '書き出しました。'; m.className = 'text-sm font-bold text-emerald-600';
+  }
+
+  function importData(file) {
+    var m = $('#io-msg');
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var remote = JSON.parse(fr.result);
+        state = mergeState(state, remote);
+        save();
+        renderQuestions(); renderBank(); renderDashboard(); renderHistory();
+        m.textContent = '統合しました。既存の記録も残っています。';
+        m.className = 'text-sm font-bold text-emerald-600';
+      } catch (e) {
+        m.textContent = '読み込めませんでした（ファイル形式が不正です）。';
+        m.className = 'text-sm font-bold text-rose-600';
+      }
+    };
+    fr.onerror = function () { m.textContent = 'ファイルを読めませんでした。'; m.className = 'text-sm font-bold text-rose-600'; };
+    fr.readAsText(file);
+  }
+
+
+  /* ============ 問題の自動生成（残数が少なくなったときだけ実行） ============ */
+  var GEN_STORE = 'engiflow:autogen';
+  var generating = false;
+
+  function usedIds() {
+    var used = {};
+    Object.keys(state.sessions).forEach(function (d) {
+      state.sessions[d].items.forEach(function (it) { used[it.qid] = 1; });
+    });
+    return used;
+  }
+
+  function remainingCounts() {
+    var used = usedIds();
+    var f = freePool().filter(function (q) { return !used[q.id]; }).length;
+    var t = trPool().filter(function (q) { return !used[q.id]; }).length;
+    return { free: f, translate: t, sets: Math.min(f, Math.floor(t / 2)) };
+  }
+
+  function autoGenOn() { try { return localStorage.getItem(GEN_STORE) !== 'off'; } catch (e) { return true; } }
+  function setAutoGen(v) { try { localStorage.setItem(GEN_STORE, v ? 'on' : 'off'); } catch (e) { } }
+
+  var GEN_SYSTEM = 'You are a Japanese-to-English writing coach who designs practice questions. ' +
+    'You always reply with a single valid JSON object and nothing else — no markdown fences, no commentary.';
+
+  function buildGenPrompt(unit) {
+    var have = trPool().filter(function (q) { return q.cat === unit.id; }).map(function (q) { return q.jp; }).join(' / ');
+    return '日本人学習者向けの英作文練習問題を作ってください。\n\n' +
+      '【今回作る単元】' + unit.name + '\n' +
+      '【この単元のねらい】' + unit.desc + '\n' +
+      '問題はすべてこの単元に沿った内容にしてください。テーマは「日本語の直訳から抜け出し、自然な口語表現を身につけること」です。\n\n' +
+      '【作るもの】\n' +
+      '- 自由英作文（free）2問: 日常チャットや職場連絡の場面設定と、伝えるべき要件2〜4個\n' +
+      '- 和文英訳（translate）5問: 直訳しにくい日本語の文\n\n' +
+      '【長さ len】short / medium / long のいずれか。5問がすべて同じ長さにならないよう散らしてください。\n\n' +
+      '【この単元で既出のため避けてほしい題材】\n' + (have || '（なし）') + '\n\n' +
+      '次のJSON形式で返してください。\n' +
+      '{\n' +
+      '  "free": [{\n' +
+      '    "len": "short|medium|long", "genre": "場面の種類（日本語）", "title": "課題文（日本語1文）",\n' +
+      '    "reqs": [{"text": "伝えるべき要件（日本語）", "keys": [["狙いの英語表現", "言い換え1", "言い換え2"]]}],\n' +
+      '    "casual": "友人向けの自然な模範解答（英語）",\n' +
+      '    "formal": "丁寧な場面での模範解答（英語）",\n' +
+      '    "vocab": [{"p": "覚えるべき表現（英語）", "m": "日本語の意味"}]\n' +
+      '  }],\n' +
+      '  "translate": [{\n' +
+      '    "len": "short|medium|long", "jp": "出題する日本語",\n' +
+      '    "en": "模範解答（英語）",\n' +
+      '    "keys": [["狙いの英語表現", "言い換え1", "言い換え2"]],\n' +
+      '    "tip": "直訳するとどう間違えやすいかの解説（日本語1文）",\n' +
+      '    "vocab": [{"p": "覚えるべき表現（英語）", "m": "日本語の意味"}]\n' +
+      '  }]\n' +
+      '}\n' +
+      'keys は採点で正誤判定に使うため、自然な言い換えを必ず2〜3個含めてください。vocab は1問につき1〜2件。';
+  }
+
+  function normalizeGenerated(j, unitId) {
+    var stamp = Date.now().toString(36);
+    var okLen = { short: 1, medium: 1, long: 1 };
+    function cleanVocab(v) {
+      return (Array.isArray(v) ? v : []).filter(function (x) { return x && x.p; })
+        .map(function (x) { return { p: String(x.p), m: String(x.m || '') }; });
+    }
+    function cleanKeys(k) {
+      return (Array.isArray(k) ? k : []).map(function (g) {
+        return (Array.isArray(g) ? g : [g]).filter(Boolean).map(String);
+      }).filter(function (g) { return g.length; });
+    }
+    var free = (Array.isArray(j.free) ? j.free : []).map(function (q, i) {
+      if (!q || !q.title || !q.casual) return null;
+      var reqs = (Array.isArray(q.reqs) ? q.reqs : []).filter(function (r) { return r && r.text; })
+        .map(function (r) { return { text: String(r.text), keys: cleanKeys(r.keys) }; });
+      if (!reqs.length) return null;
+      return {
+        id: 'gf' + stamp + i, gen: true, cat: unitId, len: okLen[q.len] ? q.len : 'medium',
+        genre: String(q.genre || '日常'), title: String(q.title), reqs: reqs,
+        casual: String(q.casual), formal: String(q.formal || q.casual), vocab: cleanVocab(q.vocab)
+      };
+    }).filter(Boolean);
+
+    var tr = (Array.isArray(j.translate) ? j.translate : []).map(function (q, i) {
+      if (!q || !q.jp || !q.en) return null;
+      var keys = cleanKeys(q.keys);
+      if (!keys.length) return null;
+      return {
+        id: 'gt' + stamp + i, gen: true, cat: unitId, len: okLen[q.len] ? q.len : 'medium',
+        jp: String(q.jp), en: String(q.en), keys: keys,
+        tip: String(q.tip || ''), vocab: cleanVocab(q.vocab)
+      };
+    }).filter(Boolean);
+
+    return { free: free, translate: tr };
+  }
+
+  // 補充が必要な単元を選ぶ: 未出題が最も少ない単元
+  function unitNeedingQuestions() {
+    var m = unitStats();
+    var list = UNITS.map(function (u) { return m[u.id]; }).sort(function (a, b) {
+      if (a.unused !== b.unused) return a.unused - b.unused;
+      var aa = a.avg === null ? 101 : a.avg, bb = b.avg === null ? 101 : b.avg;
+      return aa - bb;
+    });
+    return UNIT_BY_ID[list[0].id];
+  }
+
+  function generateQuestions(unit) {
+    if (generating || !getKey()) return Promise.resolve(null);
+    unit = unit || unitNeedingQuestions();
+    generating = true;
+    return fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json', 'x-api-key': getKey(),
+        'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: getModel(), max_tokens: 8000, system: GEN_SYSTEM,
+        messages: [{ role: 'user', content: buildGenPrompt(unit) }]
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+        if (data.stop_reason === 'max_tokens') throw new Error('生成結果が長すぎて途中で切れました。');
+        var text = (data.content || []).map(function (c) { return c.type === 'text' ? c.text : ''; }).join('');
+        var out = normalizeGenerated(parseAiJson(text), unit.id);
+        if (!out.free.length && !out.translate.length) throw new Error('生成結果が空でした。');
+        state.gen.free = state.gen.free.concat(out.free);
+        state.gen.translate = state.gen.translate.concat(out.translate);
+        out.unit = unit;
+        save();
+        return out;
+      });
+    }).then(function (r) { generating = false; return r; },
+            function (e) { generating = false; throw e; });
+  }
+
+  // 残りが2セット分を切ったら、裏で1回だけ補充する
+  function topUpIfLow() {
+    if (!autoGenOn() || !getKey() || generating) return;
+    if (remainingCounts().sets > 2) return;
+    generateQuestions().then(function () {
+      renderGenStatus();
+    }).catch(function (e) { console.warn('問題の自動生成に失敗しました', e); });
+  }
+
+  function renderGenStatus() {
+    var el = $('#gen-status'); if (!el) return;
+    var r = remainingCounts();
+    var genN = (state.gen.free.length + state.gen.translate.length);
+    var nu = unitNeedingQuestions();
+    el.innerHTML = '未出題の残り: <strong class="' + (r.sets <= 2 ? 'text-amber-600' : 'text-slate-800') + '">約' + r.sets + 'セット</strong>' +
+      '（自由英作文 ' + r.free + '問 / 和文英訳 ' + r.translate + '問）' +
+      (genN ? ' ・ うちAI生成 ' + genN + '問' : '') +
+      '<br>次に補充される単元: <strong class="text-slate-800">' + esc(nu.name) + '</strong>';
+    var t = $('#gen-toggle'); if (t) t.checked = autoGenOn();
+  }
+
+
+  /* ============ 単元カバレッジ ============ */
+  function unitStats() {
+    var used = usedIds();
+    var graded = {};
+    Object.keys(state.sessions).forEach(function (d) {
+      state.sessions[d].items.forEach(function (it) {
+        if (typeof it.score !== 'number') return;
+        (graded[it.qid] = graded[it.qid] || []).push(it.score);
+      });
+    });
+
+    var all = freePool().concat(trPool());
+    var map = {};
+    UNITS.forEach(function (u) { map[u.id] = { id: u.id, name: u.name, desc: u.desc, total: 0, done: 0, unused: 0, scores: [] }; });
+
+    all.forEach(function (q) {
+      var c = map[q.cat] || map['idiom'];
+      if (!c) return;
+      c.total++;
+      if (used[q.id]) {
+        c.done++;
+        (graded[q.id] || []).forEach(function (sc) { c.scores.push(sc); });
+      } else {
+        c.unused++;
+      }
+    });
+
+    UNITS.forEach(function (u) {
+      var c = map[u.id];
+      c.avg = c.scores.length ? Math.round(c.scores.reduce(function (a, b) { return a + b; }, 0) / c.scores.length) : null;
+    });
+    return map;
+  }
+
+  // 未習が多い単元を優先し、同程度なら平均点の低い単元を先に出す
+  function unitPriority() {
+    var m = unitStats();
+    return UNITS.map(function (u) { return m[u.id]; })
+      .filter(function (c) { return c.unused > 0; })
+      .sort(function (a, b) {
+        if (a.done !== b.done) return a.done - b.done;               // 手つかずの単元が先
+        var aa = a.avg === null ? 101 : a.avg, bb = b.avg === null ? 101 : b.avg;
+        if (aa !== bb) return aa - bb;                                 // 弱い単元が先
+        return b.unused - a.unused;
+      });
+  }
+
+  // 指定単元の未出題問題を取り出す。無ければ単元を問わず未出題から。
+  function pickByUnit(pool, unitIds, used) {
+    var i, j;
+    for (i = 0; i < unitIds.length; i++) {
+      var cands = pool.filter(function (q) { return q.cat === unitIds[i] && !used[q.id]; });
+      if (cands.length) return cands[0];
+    }
+    var rest = pool.filter(function (q) { return !used[q.id]; });
+    if (rest.length) return rest[0];
+    return pool[0];
+  }
+
+  /* ============ 進捗・フェーズ ============ */
+  function allGraded() {
+    var out = [];
+    Object.keys(state.sessions).sort().forEach(function (k) {
+      state.sessions[k].items.forEach(function (it) {
+        if (typeof it.score === 'number') out.push({ date: k, item: it });
+      });
+    });
+    return out;
+  }
+  function phaseStats() {
+    var ph = state.phase;
+    var list = allGraded().filter(function (g) { return (state.sessions[g.date].phase || 1) === ph; });
+    var n = list.length;
+    var recent = list.slice(-Math.max(1, PHASES[ph - 1].need));
+    var avg = recent.length ? Math.round(recent.reduce(function (a, b) { return a + b.item.score; }, 0) / recent.length) : 0;
+    var simple = recent.filter(function (g) { return !g.item.ai; }).length;
+    return { count: n, avg: avg, simple: simple, need: PHASES[ph - 1].need, needAvg: PHASES[ph - 1].avg };
+  }
+  function canAdvance() {
+    if (state.phase >= PHASES.length) return false;
+    var s = phaseStats();
+    return s.count >= s.need && s.avg >= s.needAvg;
+  }
+  function streak() {
+    var d = new Date(), c = 0;
+    for (;;) {
+      var k = todayKey(d);
+      var s = state.sessions[k];
+      var done = s && s.items.some(function (it) { return typeof it.score === 'number'; });
+      if (done) { c++; d.setDate(d.getDate() - 1); }
+      else if (c === 0 && k === TODAY) { d.setDate(d.getDate() - 1); }
+      else break;
+      if (c > 999) break;
+    }
+    return c;
+  }
+
+
+  /* ============ 表現バンクの正規化・重複統合 ============ */
+  function bankKey(phrase) {
+    var p = String(phrase || '').toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .split('/')[0]                       // 「stop by / swing by」→「stop by」
+      .replace(/\[[^\]]*\]/g, ' ')          // 「reply to me by [date]」→「reply to me by」
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[^a-z0-9'\s]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return p.replace(/^to\s+/, '');
+  }
+
+  // 同じ表現が別IDで増えないよう、キー単位で1件にまとめる
+  function dedupeBank() {
+    var map = {}, order = [];
+    (state.bank || []).forEach(function (b) {
+      if (!b || !b.phrase) return;
+      var k = bankKey(b.phrase) || String(b.phrase).toLowerCase();
+      var cur = map[k];
+      if (!cur) { b.key = k; map[k] = b; order.push(k); return; }
+      // 統合: 誤答回数は合算、分類は新しい方、表記は情報量の多い方を残す
+      cur.misses = (cur.misses || 0) + (b.misses || 0);
+      cur.streak = Math.max(cur.streak || 0, b.streak || 0);
+      if ((b.u || 0) > (cur.u || 0)) { cur.category = b.category; cur.next = b.next; cur.u = b.u; }
+      if (String(b.phrase).length > String(cur.phrase).length) cur.phrase = b.phrase;
+      if (!cur.meaning && b.meaning) cur.meaning = b.meaning;
+    });
+    state.bank = order.map(function (k) { return map[k]; });
+  }
+
+  function findBank(phrase) {
+    var k = bankKey(phrase);
+    for (var i = 0; i < state.bank.length; i++) {
+      if ((state.bank[i].key || bankKey(state.bank[i].phrase)) === k) return state.bank[i];
+    }
+    return null;
+  }
+
+  // 想起できなかった／使えなかった回数を記録する
+  function recordMisses(item) {
+    var q = questionOf(item);
+    if (!q) return;
+    var norm = normalize(item.answer || '');
+    mergeVocab(q, item).forEach(function (v) {
+      var b = findBank(v.p);
+      if (!b) return;
+      var alts = String(v.p).split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!hasAny(norm, alts)) {
+        b.misses = (b.misses || 0) + 1;
+        b.u = Date.now();
+      } else {
+        b.streak = (b.streak || 0) + 1;
+      }
+    });
+  }
+
+  // 想起不足 → 新規 → 定着済み の順。同区分内は誤答回数の多い順。
+  function sortedBank() {
+    var rank = { recall: 0, 'new': 1, mastered: 2 };
+    return state.bank.slice().sort(function (a, b) {
+      // 定着済みは常に最後
+      var da = a.category === 'mastered' ? 1 : 0, db = b.category === 'mastered' ? 1 : 0;
+      if (da !== db) return da - db;
+      // それ以外は「使えなかった回数」が多い順を最優先
+      var ma = a.misses || 0, mb = b.misses || 0;
+      if (ma !== mb) return mb - ma;
+      var ra = rank[a.category] === undefined ? 1 : rank[a.category];
+      var rb = rank[b.category] === undefined ? 1 : rank[b.category];
+      if (ra !== rb) return ra - rb;
+      return String(a.phrase).localeCompare(String(b.phrase));
+    });
+  }
+
+  /* ============ 表現バンク ============ */
+  function addVocab(list) {
+    (list || []).forEach(function (v) {
+      if (!v || !v.p) return;
+      var k = bankKey(v.p);
+      var cur = findBank(v.p);
+      if (cur) {
+        // すでにある表現は増やさず、表記が詳しい方に寄せるだけ
+        if (String(v.p).length > String(cur.phrase).length) cur.phrase = v.p;
+        if (!cur.meaning && v.m) cur.meaning = v.m;
+        return;
+      }
+      state.bank.push({ id: 'v' + hashStr(k), key: k, phrase: v.p, meaning: v.m, category: 'new', next: '明日', streak: 0, misses: 0, u: Date.now() });
+    });
+  }
+
+  /* ============ rendering ============ */
+  function renderRoadmap() {
+    var box = $('#roadmap-list');
+    var s = phaseStats();
+    box.innerHTML = PHASES.map(function (p) {
+      var isNow = p.id === state.phase, isDone = p.id < state.phase;
+      var badge = isDone ? '<span class="shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700">Cleared</span>'
+                : isNow ? '<span class="shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-indigo-600 text-white">Active</span>'
+                        : '<span class="shrink-0 px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-500">Locked</span>';
+      var bar = '';
+      if (isNow) {
+        var pc = Math.min(100, Math.round(s.count / s.need * 100));
+        bar = '<div class="mt-3 space-y-1.5">' +
+              '<div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-indigo-500" style="width:' + pc + '%"></div></div>' +
+              '<div class="text-xs text-slate-500">解答 <strong class="text-slate-800">' + s.count + ' / ' + s.need + '</strong> 問 ・ 直近平均 <strong class="' + (s.avg >= s.needAvg ? 'text-emerald-600' : 'text-slate-800') + '">' + (s.count ? s.avg : '–') + '</strong> 点（必要 ' + s.needAvg + '点）</div>' +
+              (s.simple ? '<div class="text-xs text-amber-600">うち ' + s.simple + ' 問は簡易採点です（文法・自然さ未判定のため参考値）</div>' : '') +
+              '</div>';
+      }
+      return '<div class="p-4 rounded-xl border ' + (isNow ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 bg-white') + (p.id > state.phase ? ' opacity-60' : '') + '">' +
+             '<div class="flex items-start justify-between gap-3">' +
+             '<div><span class="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Phase ' + p.id + '</span>' +
+             '<div class="font-bold text-slate-900 text-base mt-0.5">' + esc(p.name) + '</div>' +
+             '<div class="text-xs text-slate-500 mt-0.5">' + esc(p.desc) + '</div></div>' + badge + '</div>' + bar + '</div>';
+    }).join('');
+
+    var panel = $('#unlock-panel');
+    if (canAdvance()) {
+      panel.classList.remove('hidden');
+      $('#unlock-detail').textContent = '解答 ' + s.count + '問・直近平均 ' + s.avg + '点（条件: ' + s.need + '問 / ' + s.needAvg + '点）';
     } else {
-      app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>answer(parseInt(b.getAttribute("data-i"),10)));
+      panel.classList.add('hidden');
     }
+    $('#phase-badge').textContent = 'Phase ' + state.phase;
   }
-  function toggleSel(idx){
-    if(quiz.locked) return;
-    const p = quiz.sel.indexOf(idx);
-    if(p>=0) quiz.sel.splice(p,1); else quiz.sel.push(idx);
-    const on = quiz.sel.includes(idx);
-    const btn = app.querySelector('.opt[data-i="'+idx+'"]');
-    btn.style.borderColor = on ? "var(--crimson)" : "";
-    btn.style.background  = on ? "#FBECEC" : "";
-    $("submitMulti").disabled = quiz.sel.length===0;
+
+  function renderDashboard() {
+    var graded = allGraded();
+    var recent = graded.slice(-10);
+    $('#stat-total').textContent = graded.length;
+    $('#stat-avg').textContent = recent.length ? Math.round(recent.reduce(function (a, b) { return a + b.item.score; }, 0) / recent.length) : '–';
+    $('#stat-streak').textContent = streak();
+    $('#stat-recall').textContent = state.bank.filter(function (b) { return b.category === 'recall'; }).length;
+    renderUnits();
+
+    var sess = state.sessions[TODAY];
+    var done = sess && sess.items.every(function (it) { return typeof it.score === 'number'; });
+    $('#start-label').textContent = done ? '追加の3問に挑戦する' : (sess && sess.items.some(function (it) { return it.answer; }) ? '解答を再開する' : '本日のタスクを開始する');
+    $('#plan-status').textContent = 'Phase ' + state.phase + ' 進行中 ・ ' + jpDate(TODAY);
+    renderRoadmap();
   }
-  function submitMulti(){
-    if(quiz.locked) return;
-    quiz.locked = true;
-    const Q = quiz.qs[quiz.i];
-    const correctSet = Q.c.slice().sort((a,b)=>a-b).join(",");
-    const selSet = quiz.sel.slice().sort((a,b)=>a-b).join(",");
-    const ok = correctSet===selSet;
-    app.querySelectorAll(".opt").forEach((b,i)=>{
-      b.disabled=true; b.style.borderColor=""; b.style.background="";
-      if(Q.c.includes(i)) b.classList.add("correct");
-      else if(quiz.sel.includes(i)) b.classList.add("wrong");
+
+  function renderUnits() {
+    var box = $('#unit-list'); if (!box) return;
+    var m = unitStats();
+    var next = unitPriority()[0];
+    box.innerHTML = UNITS.map(function (u) {
+      var c = m[u.id];
+      var pc = c.total ? Math.round(c.done / c.total * 100) : 0;
+      var isNext = next && next.id === u.id;
+      var col = c.avg === null ? 'bg-slate-300' : c.avg >= 80 ? 'bg-emerald-500' : c.avg >= 60 ? 'bg-amber-500' : 'bg-rose-500';
+      return '<div class="rounded-xl border p-4 ' + (isNext ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 bg-white') + '">' +
+        '<div class="flex items-start justify-between gap-2">' +
+        '<div><div class="font-bold text-slate-900 text-sm">' + esc(u.name) + '</div>' +
+        '<div class="text-xs text-slate-500 mt-0.5">' + esc(u.desc) + '</div></div>' +
+        (isNext ? '<span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-600 text-white">次に出題</span>' : '') + '</div>' +
+        '<div class="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ' + col + '" style="width:' + pc + '%"></div></div>' +
+        '<div class="mt-1.5 flex items-center justify-between text-xs text-slate-500">' +
+        '<span>' + c.done + ' / ' + c.total + ' 問 学習済み</span>' +
+        '<span>' + (c.avg === null ? '未着手' : '平均 <strong class="' + scoreColor(c.avg) + '">' + c.avg + '</strong> 点') + '</span></div></div>';
+    }).join('');
+  }
+
+  function lenChip(len) {
+    var color = len === 'short' ? 'bg-sky-50 text-sky-700 border-sky-200'
+              : len === 'long'  ? 'bg-violet-50 text-violet-700 border-violet-200'
+                                : 'bg-slate-50 text-slate-600 border-slate-200';
+    return '<span class="text-[11px] font-bold px-2 py-0.5 rounded border ' + color + '">' + LEN_LABEL[len] + '</span>';
+  }
+
+  // 未採点の問題（＝いま解くべきセット）だけを返す。採点済みは学習履歴へ回す。
+  function pendingItems(sess) {
+    var out = [];
+    sess.items.forEach(function (it, i) {
+      if (typeof it.score !== 'number') out.push({ item: it, gi: i });
     });
-    const sm=$("submitMulti"); if(sm) sm.style.display="none";
-    finishQuestion(ok, Q);
-  }
-  function answer(idx){
-    if(quiz.locked) return;
-    quiz.locked = true;
-    const Q = quiz.qs[quiz.i];
-    const ok = idx===Q.c;
-    app.querySelectorAll(".opt").forEach((b,i)=>{
-      b.disabled=true;
-      if(i===Q.c) b.classList.add("correct");
-      else if(i===idx) b.classList.add("wrong");
-    });
-    finishQuestion(ok, Q);
-  }
-  function finishQuestion(ok, Q){
-    const pts = Q.p || 10;
-    state.answered++;
-    if(ok){ state.correct++; quiz.correct++; state.pts+=pts; quiz.gained+=pts; }
-    saveState();
-    const last = quiz.i===quiz.qs.length-1;
-    $("after").innerHTML = `
-      <div class="explain"><b>${ok?"正解":"不正解"}</b>${ok?` <span style="color:var(--green);font-weight:700">＋${pts}pt</span>`:""} ${Q.e}</div>
-      <div class="row">
-        <button class="btn" id="next">${last?"結果を見る":"次の問題へ →"}</button>
-      </div>`;
-    app.querySelector("header").outerHTML = header();
-    $("next").onclick = ()=>{ if(last){ go("quizresult"); } else { quiz.i++; quiz.locked=false; quiz.sel=[]; go("quiz"); } };
-  }
-  function viewQuizResult(){
-    const total = quiz.qs.length;
-    const acc = Math.round(quiz.correct/total*100);
-    const msg = acc>=90?"免許皆伝級の仕上がり。実戦でも通用する。"
-              : acc>=70?"上々。間違えた分野をもう一周すれば盤石。"
-              : acc>=50?"伸びしろの宝庫。解説を読み直して再挑戦を。"
-              : "ここで間違えたぶん、実戦でお客様に恥をかかずに済む。もう一周しよう。";
-    app.innerHTML = header() + `
-      <div class="result">
-        <div class="big">${quiz.correct}<small style="font-size:24px;color:var(--ink2)"> / ${total}</small></div>
-        <div class="lbl">正答率 ${acc}%</div>
-        <div class="gain">＋${quiz.gained} 修練ポイント獲得</div>
-        <p class="muted" style="margin-top:16px">${msg}</p>
-        <div class="row" style="justify-content:center">
-          <button class="btn" data-quiz-retry>もう一周</button>
-          <button class="btn ghost" data-go="quizmenu">別の分野へ</button>
-        </div>
-      </div>`;
-    bindGo();
-    app.querySelector("[data-quiz-retry]").onclick=()=>startQuiz(quiz.cat);
+    return out;
   }
 
-  /* ============================ 早見表 ============================ */
-  let refTab = "主要プラン";
-  /* ============================ 問題一覧 ============================ */
-  function renderListCard(Q, num, catName, showCat){
-    const multi = Array.isArray(Q.c);
-    const isCorrect = i => multi ? Q.c.includes(i) : Q.c===i;
-    const badge = Q.lv==="難" ? "難問" : Q.lv==="複数" ? "複数選択" : "";
-    const opts = Q.a.map((o,i)=>{
-      const on = listState.show && isCorrect(i);
-      return `<div class="lopt${on?" correct":""}">${on?"✓ ":""}${esc(o)}</div>`;
-    }).join("");
-    return `<div class="lcard">
-      <div class="lmeta">第${num}問${showCat?" ・ "+esc(catName):""}${badge?" ・ "+badge:""}</div>
-      <div class="lq">${Q.q}</div>
-      <div class="lopts">${opts}</div>
-      ${listState.show?`<div class="explain">${Q.e}</div>`:""}
-    </div>`;
-  }
-  function viewList(){
-    const cats = Object.keys(QUIZZES);
-    const cat = listState.cat;
-    const all = cat==="__ALL__";
-    const items = all
-      ? Object.entries(QUIZZES).flatMap(([c,arr])=>arr.map(q=>({q,c})))
-      : (QUIZZES[cat]||[]).map(q=>({q,c:cat}));
-    app.innerHTML = header() + `
-      <button class="back" data-go="home">← 道場の入口へ</button>
-      <div class="section-h"><h2>問題一覧</h2><span class="n">${items.length}問</span></div>
-      <div class="tabs">
-        <button class="tab ${all?"on":""}" data-lcat="__ALL__">すべて</button>
-        ${cats.map(c=>`<button class="tab ${c===cat?"on":""}" data-lcat="${esc(c)}">${esc(c)}</button>`).join("")}
-      </div>
-      <div class="row" style="margin:2px 0 6px">
-        <button class="btn ghost" id="toggleAns">${listState.show?"答え・解説を隠す":"答え・解説を表示"}</button>
-      </div>
-      <div>${items.map((it,idx)=>renderListCard(it.q, idx+1, it.c, all)).join("")}</div>
-      <div class="row" style="justify-content:center;margin-top:8px"><button class="back" data-go="home">↑ 入口へ戻る</button></div>`;
-    bindGo();
-    app.querySelectorAll("[data-lcat]").forEach(b=>b.onclick=()=>{ listState.cat=b.getAttribute("data-lcat"); viewList(); window.scrollTo(0,0); });
-    $("toggleAns").onclick=()=>{ listState.show=!listState.show; viewList(); };
+  function latestRound(sess) {
+    var r = 0;
+    sess.items.forEach(function (it) { if (typeof it.score === 'number' && (it.round || 1) > r) r = it.round || 1; });
+    return r;
   }
 
-  function viewReference(){
-    const tabs = Object.keys(REFERENCE);
-    const rows = REFERENCE[refTab];
-    app.innerHTML = header() + `
-      <button class="back" data-go="home">← 道場の入口へ</button>
-      <div class="section-h"><h2>早見表（虎の巻）</h2></div>
-      <div class="tabs">${tabs.map(t=>`<button class="tab ${t===refTab?"on":""}" data-tab="${esc(t)}">${esc(t)}</button>`).join("")}</div>
-      <table class="ref">
-        <thead><tr>${rows[0].map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead>
-        <tbody>${rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
-      </table>
-      <div class="refnote">数値は2026年6月時点の目安。割引はフル適用の前提条件（家族回線数・継続年数・dカード種別・セット契約）が付くため、案内では条件をセットで説明すること。最新の正確な金額は社内システムで確認を。</div>`;
-    bindGo();
-    app.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{refTab=b.getAttribute("data-tab");viewReference();});
-  }
+  function renderQuestions() {
+    var sess = ensureSession(TODAY);
+    var box = $('#question-list');
+    var pend = pendingItems(sess);
 
-  /* ============================ リセット ============================ */
-  function viewReset(){
-    app.innerHTML = header() + `
-      <button class="back" data-go="home">← 道場の入口へ</button>
-      <div class="result">
-        <h3 style="font-size:20px;margin:0 0 8px">修練記録をリセットしますか？</h3>
-        <p class="muted">段位・ポイント・正答率がすべて初期化されます。元に戻せません。</p>
-        <div class="row" style="justify-content:center">
-          <button class="btn" id="doReset">リセットする</button>
-          <button class="btn ghost" data-go="home">やめる</button>
-        </div>
-      </div>`;
-    bindGo();
-    $("doReset").onclick=async()=>{ state={pts:0,answered:0,correct:0}; await saveState(); go("home"); };
-  }
+    box.innerHTML = pend.map(function (p, n) {
+      var item = p.item, idx = p.gi;
+      var q = questionOf(item);
+      if (!q) return '';
+      var head = '<div class="flex flex-wrap items-center gap-2 mb-4">' +
+        '<span class="w-8 h-8 rounded-lg bg-indigo-600 text-white font-extrabold flex items-center justify-center text-sm">' + (n + 1) + '</span>' +
+        '<span class="text-xs font-extrabold px-2 py-1 rounded border ' + (item.type === 'free' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200') + '">' +
+        (item.type === 'free' ? '自由英作文' : '和文英訳') + '</span>' + lenChip(q.len) +
+        '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">' + esc(unitName(q.cat)) + '</span>' +
+        (item.round > 1 ? '<span class="text-[11px] text-slate-400 font-bold">第' + item.round + 'セット</span>' : '') + '</div>';
 
-  /* ============================ dispatch ============================ */
-  function bindGo(){ app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.getAttribute("data-go"))); }
-  function render(){
-    switch(route.name){
-      case "home": return viewHome();
-      case "quizmenu": return viewQuizMenu();
-      case "quiz": return viewQuiz();
-      case "quizresult": return viewQuizResult();
-      case "reference": return viewReference();
-      case "list": return viewList();
-      case "reset": return viewReset();
-      default: return viewHome();
+      var body;
+      if (item.type === 'free') {
+        body = '<p class="text-xs font-bold text-slate-400 mb-1">ジャンル: ' + esc(q.genre) + '</p>' +
+               '<p class="q-jp text-slate-900">' + esc(q.title) + '</p>' +
+               '<div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4">' +
+               '<p class="text-xs font-extrabold text-slate-500 mb-2">伝えるべき要件</p>' +
+               '<ul class="space-y-2">' + q.reqs.map(function (r) {
+                 return '<li class="flex gap-2 text-slate-800" style="font-size:1.0625rem;line-height:1.7"><span class="text-indigo-500 font-bold">•</span><span>' + esc(r.text) + '</span></li>';
+               }).join('') + '</ul></div>';
+      } else {
+        body = '<p class="text-xs font-bold text-slate-400 mb-2">次の日本語を英語にしてください</p>' +
+               '<p class="q-jp text-slate-900 border-l-4 border-indigo-400 pl-4 py-1">' + esc(q.jp) + '</p>';
+      }
+
+      var range = LEN_RANGE[q.len];
+      var editor = '<div class="mt-4">' +
+        '<label class="sr-only" for="ans-' + idx + '">解答欄</label>' +
+        '<textarea id="ans-' + idx + '" data-idx="' + idx + '" rows="' + (item.type === 'free' ? 6 : 3) + '" placeholder="Type your English here..." ' +
+        'class="ans-input w-full bg-white border-2 border-slate-200 focus:border-indigo-500 rounded-xl p-4 ans-in text-slate-900 placeholder-slate-300 focus:outline-none transition resize-y">' + esc(item.answer) + '</textarea>' +
+        '<div class="mt-2 flex items-center justify-between text-xs text-slate-400">' +
+        '<span>目安: ' + range[0] + '〜' + range[1] + ' words</span>' +
+        '<span>Words: <strong class="text-slate-600" data-wc="' + idx + '">' + wordCount(item.answer) + '</strong></span></div></div>';
+
+      return '<div class="bg-white border border-slate-200 rounded-2xl p-5 md:p-7 shadow-sm">' + head + body + editor + '</div>';
+    }).join('');
+
+    if (!pend.length) {
+      box.innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">' +
+        '<p class="text-lg font-extrabold text-slate-900">本日の出題はすべて採点済みです</p>' +
+        '<p class="text-sm text-slate-500">「もっと学ぶ」を押すと、新しい3問が出題されます。</p>' +
+        '<button type="button" data-action="more" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold transition">もっと学ぶ（＋3問）</button></div>';
     }
+
+    $('#total-count').textContent = pend.length;
+    $('#task-day-badge').textContent = sess.rounds > 1 ? ('第' + sess.rounds + 'セット') : '本日のタスク';
+    updateProgress();
   }
 
-  loadState().then(()=>render());
+  function updateProgress() {
+    var sess = ensureSession(TODAY);
+    var pend = pendingItems(sess);
+    var filled = pend.filter(function (p) {
+      var ta = $('#ans-' + p.gi);
+      return ta ? ta.value.trim() : (p.item.answer || '').trim();
+    }).length;
+    $('#answered-count').textContent = filled;
+    $('#progress-bar').style.width = (pend.length ? (filled / pend.length * 100) : 0) + '%';
+  }
+
+  function scoreColor(s) { return s >= 85 ? 'text-emerald-600' : s >= 65 ? 'text-amber-600' : 'text-rose-600'; }
+
+
+
+  function mergeVocab(q, item) {
+    var out = [], seen = {};
+    (q.vocab || []).concat(item && item.ai ? item.ai.vocab : []).forEach(function (v) {
+      if (!v || !v.p) return;
+      var k = String(v.p).toLowerCase();
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push({ p: v.p, m: v.m || '' });
+    });
+    return out;
+  }
+
+  /* ---- 添削カードの各セクション（表示順は固定） ---- */
+
+  function secYours(item) {
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-1">1. あなたの解答</p>' +
+      '<p class="q-en text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-4 whitespace-pre-wrap">' +
+      (esc(item.answer) || '<span class="text-slate-400">（未解答）</span>') + '</p></div>';
+  }
+
+  function secCorrected(item) {
+    if (!item.ai || !item.ai.corrected) return '';
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-1">2. 自然な英語への書き直し</p>' +
+      '<p class="q-en text-emerald-900 bg-emerald-50 border-2 border-emerald-200 rounded-xl p-4">' + esc(item.ai.corrected) + '</p></div>';
+  }
+
+  function secIssues(item) {
+    if (!item.ai || !item.ai.issues || !item.ai.issues.length) return '';
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-2">3. 指摘（' + item.ai.issues.length + '件）</p>' +
+      '<div class="space-y-2">' + item.ai.issues.map(function (is) {
+        return '<div class="bg-white border border-slate-200 rounded-xl p-3">' +
+          '<p style="font-size:1.0625rem;line-height:1.8"><span class="diff-del">' + esc(is.original) + '</span>' +
+          '<span class="text-slate-400 mx-2">→</span><span class="diff-add">' + esc(is.suggestion) + '</span></p>' +
+          (is.reason ? '<p class="text-sm text-slate-600 mt-1.5">' + esc(is.reason) + '</p>' : '') + '</div>';
+      }).join('') + '</div></div>';
+  }
+
+  function secModel(item, q) {
+    var n = item.ai ? '4' : '2';
+    if (item.type === 'free') {
+      return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-2">' + n + '. 模範解答</p>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' +
+        '<div class="bg-sky-50 border border-sky-200 rounded-xl p-4"><p class="text-xs font-extrabold text-sky-700 mb-2">Casual / 友人向け</p><p class="q-en text-slate-800">' + esc(q.casual) + '</p></div>' +
+        '<div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4"><p class="text-xs font-extrabold text-indigo-700 mb-2">Semi-Formal / 丁寧</p><p class="q-en text-slate-800">' + esc(q.formal) + '</p></div></div></div>';
+    }
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-2">' + n + '. 模範解答</p>' +
+      '<div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4"><p class="q-en text-slate-800">' + esc(q.en) + '</p>' +
+      (q.tip ? '<p class="text-sm text-indigo-900 mt-3 pt-3 border-t border-indigo-200">' + esc(q.tip) + '</p>' : '') + '</div></div>';
+  }
+
+  function secCriteria(item, g) {
+    var n = item.ai ? '5' : '3';
+    if (item.ai && item.ai.criteria) {
+      var a = item.ai;
+      return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-2">' + n + '. 観点別評価（各5点満点）</p><div class="space-y-2">' +
+        RUBRIC.map(function (r) {
+          var c = a.criteria[r.key] || {};
+          var b = Math.max(0, Math.min(5, Number(c.band) || 0));
+          var col = b >= 4 ? 'bg-emerald-500' : b >= 3 ? 'bg-amber-500' : 'bg-rose-500';
+          return '<div class="bg-white border border-slate-200 rounded-xl p-3">' +
+            '<div class="flex items-center justify-between gap-3 mb-1.5">' +
+            '<span class="font-bold text-slate-800 text-sm">' + esc(r.label) + '<span class="text-slate-400 font-medium ml-1.5">×' + r.weight + '%</span></span>' +
+            '<span class="font-mono font-extrabold text-slate-900">' + b.toFixed(1) + '<span class="text-slate-400 text-xs font-medium"> / 5</span></span></div>' +
+            '<div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ' + col + '" style="width:' + (b / 5 * 100) + '%"></div></div>' +
+            (c.comment ? '<p class="text-sm text-slate-600 mt-1.5">' + esc(c.comment) + '</p>' : '') + '</div>';
+        }).join('') + '</div></div>';
+    }
+    if (!g) return '';
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-2">' + n + '. フィードバック（簡易採点 — 文法と自然さは判定していません）</p>' +
+      '<div class="rounded-xl border border-slate-200 p-4">' +
+      '<ul class="space-y-1">' + g.notes.map(function (t) { return '<li class="text-sm text-slate-700 flex gap-2"><span class="text-slate-300">–</span><span>' + esc(t) + '</span></li>'; }).join('') + '</ul>' +
+      (g.misses && g.misses.length ? '<p class="text-sm text-rose-700 mt-3">使えなかったキー表現: ' + g.misses.map(function (m) { return '<span class="hl-key">' + esc(m.variants[0]) + '</span>'; }).join(' ') + '</p>' : '') +
+      '</div></div>';
+  }
+
+  function secGood(item) {
+    if (!item.ai || !item.ai.good || !item.ai.good.length) return '';
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-emerald-700 mb-2">6. よかった点</p><ul class="space-y-1">' +
+      item.ai.good.map(function (t) { return '<li class="text-slate-700 flex gap-2" style="font-size:1rem"><span class="text-emerald-500">✓</span><span>' + esc(t) + '</span></li>'; }).join('') + '</ul></div>';
+  }
+
+  function secVocab(item, q, interactive) {
+    var list = mergeVocab(q, item);
+    if (!list.length) return '';
+    var n = item.ai ? '7' : '4';
+    var body = list.map(function (v) {
+      var id = 'v' + hashStr(v.p);
+      var info = '<div><div class="font-mono font-bold text-slate-900" style="font-size:1.0625rem">' + esc(v.p) + '</div>' +
+                 '<div class="text-sm text-slate-600">' + esc(v.m) + '</div></div>';
+      if (!interactive) {
+        var cur0 = (state.bank.filter(function (b) { return b.id === id; })[0] || {}).category || 'new';
+        return '<div class="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">' + info +
+          '<span class="chip text-[11px] font-bold px-2 py-0.5 rounded border shrink-0" data-cat="' + cur0 + '">' + CAT_LABEL[cur0] + '</span></div>';
+      }
+      var cur = (state.bank.filter(function (b) { return b.id === id; })[0] || {}).category || 'new';
+      var btns = ['new', 'recall', 'mastered'].map(function (t) {
+        return '<button type="button" class="tag-btn text-xs px-3 py-1.5 rounded-lg transition" data-action="tag" data-id="' + id + '" data-type="' + t + '" data-phrase="' + esc(v.p) + '" data-meaning="' + esc(v.m) + '" aria-pressed="' + (cur === t) + '">' + CAT_LABEL[t] + '</button>';
+      }).join('');
+      return '<div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3" data-vocab="' + id + '">' +
+        info + '<div class="flex gap-1.5 flex-wrap">' + btns + '</div></div>';
+    }).join('');
+    return '<div class="mt-5"><p class="text-xs font-extrabold text-slate-500 mb-2">' + n + '. この問題で学ぶ表現' + (interactive ? '（定着度を選択）' : '') + '</p>' +
+      '<div class="space-y-2">' + body + '</div></div>';
+  }
+
+  // 添削カード本体。review と 学習履歴 の両方から同じ内容で呼ぶ。
+  function answerCardHtml(item, q, opts) {
+    opts = opts || {};
+    var interactive = !!opts.interactive;
+    var g = item.detail || (item.ai ? null : grade(item));
+
+    var head = '<div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">' +
+      '<div class="flex items-center gap-2">' +
+      (opts.number ? '<span class="w-8 h-8 rounded-lg bg-slate-800 text-white font-extrabold flex items-center justify-center text-sm">' + opts.number + '</span>' : '') +
+      '<span class="text-xs font-extrabold px-2 py-1 rounded border ' + (item.type === 'free' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200') + '">' +
+      (item.type === 'free' ? '自由英作文' : '和文英訳') + '</span>' + lenChip(q.len) +
+      '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">' + esc(unitName(q.cat)) + '</span>' +
+      (item.ai ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 border border-indigo-200">AI添削</span>'
+               : '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">簡易採点</span>') + '</div>' +
+      '<div class="text-2xl font-extrabold ' + scoreColor(item.score) + '">' + item.score + '<span class="text-sm text-slate-400 font-medium"> / 100</span></div></div>';
+
+    var err = (interactive && item.aiError)
+      ? '<div class="mt-4 rounded-lg bg-rose-50 border border-rose-200 p-3 flex flex-wrap items-center justify-between gap-2">' +
+        '<span class="text-sm font-bold text-rose-700">この問題はAI添削に失敗しました: ' + esc(item.aiError) + '</span>' +
+        '<button type="button" data-action="regrade" data-idx="' + item.__idx + '" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">この問題だけ再採点</button></div>'
+      : '';
+
+    var prompt = '<p class="q-jp text-slate-900 mt-4">' + esc(item.type === 'free' ? q.title : q.jp) + '</p>' +
+      (item.type === 'free'
+        ? '<ul class="mt-2 space-y-1">' + q.reqs.map(function (r) {
+            return '<li class="flex gap-2 text-slate-600 text-sm"><span class="text-indigo-400">•</span><span>' + esc(r.text) + '</span></li>';
+          }).join('') + '</ul>'
+        : '');
+
+    var summary = (item.ai && item.ai.summary)
+      ? '<p class="mt-4 text-slate-800 bg-indigo-50 border border-indigo-200 rounded-xl p-4" style="font-size:1.0625rem;line-height:1.8">' + esc(item.ai.summary) + '</p>'
+      : '';
+
+    return '<div class="bg-white border border-slate-200 rounded-2xl p-5 md:p-7 shadow-sm">' +
+      head + err + prompt + summary +
+      secYours(item) +
+      secCorrected(item) +
+      secIssues(item) +
+      secModel(item, q) +
+      secCriteria(item, g) +
+      secGood(item) +
+      secVocab(item, q, interactive) +
+      '</div>';
+  }
+
+  function renderReview() {
+    var sess = state.sessions[TODAY];
+    if (!sess) return;
+
+    var round = latestRound(sess);
+    var shown = sess.items.filter(function (it) { return typeof it.score === 'number' && (it.round || 1) === round; });
+
+    $('#review-score').textContent = shown.length
+      ? Math.round(shown.reduce(function (a, b) { return a + b.score; }, 0) / shown.length) : '–';
+    $('#review-title').textContent = jpDate(TODAY) + (round > 1 ? ' 第' + round + 'セットの結果' : ' の結果');
+    $('#today-rounds').textContent = sess.rounds;
+
+    var aiN = shown.filter(function (it) { return !!it.ai; }).length;
+    var errs = shown.filter(function (it) { return !it.ai && it.aiError; }).map(function (it) { return it.aiError; });
+    if (errs.length) {
+      var u = errs.filter(function (v, i2) { return errs.indexOf(v) === i2; });
+      lastAiError = u.join(' / ') + '（' + errs.length + '問）';
+    } else if (aiN) {
+      lastAiError = '';
+    }
+    var note = $('#review-mode-note');
+    if (note) {
+      var tail = round > 1 ? '　過去のセットは<button type="button" data-action="nav" data-view="history" class="text-indigo-600 underline underline-offset-2 font-bold">学習履歴</button>で確認できます。' : '';
+      if (aiN && lastAiError) {
+        note.innerHTML = 'Claude による添削 ' + aiN + '問 / 簡易採点 ' + (shown.length - aiN) + '問。' +
+          '<span class="text-rose-600 font-bold">失敗理由: ' + esc(lastAiError) + '</span>' + tail;
+      } else if (lastAiError) {
+        note.innerHTML = '<span class="text-rose-600 font-bold">AI添削に失敗したため簡易採点を使用しました: ' + esc(lastAiError) + '</span>' + tail;
+      } else if (aiN) {
+        note.innerHTML = 'Claude による添削結果です（モデル: ' + esc(getModel()) + '）。' + tail;
+      } else {
+        note.innerHTML = '※ 簡易採点で動作中です。<button type="button" data-action="nav" data-view="settings" class="text-indigo-600 underline underline-offset-2 font-bold">設定でAPIキーを登録</button>すると本格的なAI添削になります。' + tail;
+      }
+    }
+
+    $('#review-list').innerHTML = shown.map(function (item, n) {
+      var q = questionOf(item);
+      if (!q) return '';
+      item.__idx = sess.items.indexOf(item);
+      return answerCardHtml(item, q, { interactive: true, number: n + 1 });
+    }).join('');
+  }
+
+  function renderBank() {
+    var box = $('#bank-list');
+    var vis = sortedBank().filter(function (b) { return state.filter === 'all' || b.category === state.filter; });
+    box.innerHTML = vis.map(function (b) {
+      return '<div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2">' +
+        '<div class="flex items-start justify-between gap-2">' +
+        '<span class="font-mono font-bold text-indigo-700" style="font-size:1.0625rem">' + esc(b.phrase) + '</span>' +
+        '<span class="chip text-[11px] font-bold px-2 py-0.5 rounded border shrink-0" data-cat="' + esc(b.category) + '">' + CAT_LABEL[b.category] + '</span></div>' +
+        '<p class="text-slate-700" style="font-size:1rem;line-height:1.7">' + esc(b.meaning) + '</p>' +
+        ((b.misses || 0) >= 2 ? '<p class="text-xs font-extrabold text-rose-600">要重点: ' + b.misses + '回 使えていません</p>' : '') +
+        '<div class="pt-2 flex items-center justify-between text-xs text-slate-400 border-t border-slate-100">' +
+        '<span>' + ((b.misses || 0) ? '未使用 <strong class="text-rose-500">' + b.misses + '</strong> 回' : '未使用 0 回') + '</span>' +
+        '<span>使えた回数: ' + (b.streak || 0) + '</span></div></div>';
+    }).join('');
+    $('#bank-empty').classList.toggle('hidden', vis.length > 0);
+
+    var counts = { all: state.bank.length, 'new': 0, recall: 0, mastered: 0 };
+    state.bank.forEach(function (b) { if (counts[b.category] !== undefined) counts[b.category]++; });
+    Object.keys(counts).forEach(function (k) {
+      $$('[data-count="' + k + '"]').forEach(function (el) { el.textContent = counts[k]; });
+    });
+    $('#bank-count-badge').textContent = state.bank.length;
+    $$('.bank-tab').forEach(function (t) { t.setAttribute('aria-pressed', t.getAttribute('data-cat') === state.filter); });
+  }
+
+  /* ============ 履歴 ============ */
+  function renderHistoryOptions() {
+    var sel = $('#history-date');
+    var keys = Object.keys(state.sessions).filter(function (k) {
+      return state.sessions[k].items.some(function (it) { return typeof it.score === 'number'; });
+    }).sort().reverse();
+
+    var prev = sel.value;
+    sel.innerHTML = '<option value="all">すべての日付（' + keys.length + '日分）</option>' +
+      keys.map(function (k) {
+        var s = state.sessions[k];
+        var g = s.items.filter(function (it) { return typeof it.score === 'number'; });
+        var avg = g.length ? Math.round(g.reduce(function (a, b) { return a + b.score; }, 0) / g.length) : 0;
+        return '<option value="' + k + '">' + jpDate(k) + ' ・ ' + g.length + '問 ・ 平均' + avg + '点</option>';
+      }).join('');
+    if (prev && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;
+  }
+
+  function renderHistory() {
+    renderHistoryOptions();
+    var dateSel = $('#history-date').value || 'all';
+    var typeSel = $('#history-type').value;
+    var kw = ($('#history-keyword').value || '').trim().toLowerCase();
+
+    var keys = Object.keys(state.sessions).sort().reverse();
+    if (dateSel !== 'all') keys = keys.filter(function (k) { return k === dateSel; });
+
+    var totalQ = 0, blocks = [];
+
+    keys.forEach(function (k) {
+      var sess = state.sessions[k];
+      var items = sess.items.filter(function (it) { return typeof it.score === 'number'; });
+      if (typeSel !== 'all') items = items.filter(function (it) { return it.type === typeSel; });
+
+      if (kw) {
+        items = items.filter(function (it) {
+          var q = questionOf(it); if (!q) return false;
+          var ai = it.ai || {};
+          var hay = [it.answer, q.jp || q.title, q.en || q.casual, ai.summary, ai.corrected,
+            (ai.issues || []).map(function (x) { return [x.original, x.suggestion, x.reason].join(' '); }).join(' '),
+            (ai.good || []).join(' '),
+            mergeVocab(q, it).map(function (v) { return v.p + ' ' + v.m; }).join(' ')].join(' ').toLowerCase();
+          return hay.indexOf(kw) !== -1;
+        });
+      }
+      if (!items.length) return;
+      totalQ += items.length;
+
+      var avg = Math.round(items.reduce(function (a, b) { return a + b.score; }, 0) / items.length);
+      var vocab = [];
+      items.forEach(function (it) { var q = questionOf(it); if (q) vocab = vocab.concat(mergeVocab(q, it)); });
+      var vseen = {};
+      vocab = vocab.filter(function (v) { var k2 = String(v.p).toLowerCase(); if (vseen[k2]) return false; vseen[k2] = 1; return true; });
+
+      var rows = items.map(function (it, i) {
+        var q = questionOf(it);
+        if (!q) return '';
+        return '<div class="' + (i ? 'mt-4' : 'mt-3') + '">' + answerCardHtml(it, q, { interactive: false, number: i + 1 }) + '</div>';
+      }).join('');
+
+      var vocabHtml = vocab.length
+        ? '<div class="mt-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><p class="text-xs font-extrabold text-slate-500 mb-2">この日に学んだ表現（全' + vocab.length + '件）</p>' +
+          '<div class="flex flex-wrap gap-2">' + vocab.map(function (v) {
+            return '<span class="inline-flex items-baseline gap-2 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-1.5">' +
+                   '<span class="font-mono font-bold text-indigo-800" style="font-size:1rem">' + esc(v.p) + '</span>' +
+                   '<span class="text-xs text-slate-600">' + esc(v.m) + '</span></span>';
+          }).join('') + '</div></div>'
+        : '';
+
+      blocks.push('<section>' +
+        '<div class="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 bg-slate-100/95 backdrop-blur py-2">' +
+        '<h3 class="font-extrabold text-slate-900 text-xl">' + jpDate(k) + '</h3>' +
+        '<div class="text-sm text-slate-500">' + items.length + '問 ・ 平均 <strong class="' + scoreColor(avg) + '">' + avg + '</strong> 点 ・ ' + sess.rounds + 'セット</div></div>' +
+        rows + vocabHtml + '</section>');
+    });
+
+    $('#history-body').innerHTML = blocks.join('');
+    $('#history-empty').classList.toggle('hidden', blocks.length > 0);
+    $('#history-summary').textContent = blocks.length
+      ? blocks.length + '日分 / ' + totalQ + '問を表示しています。'
+      : '条件に一致する記録はありません。';
+  }
+
+  /* ============ timer ============ */
+  var timerId = null, deadline = 0, remain = 0;
+  function startTimer(seconds) {
+    remain = seconds; deadline = Date.now() + seconds * 1000;
+    $('#timer-note').classList.add('hidden');
+    renderTimer(remain); stopTimer();
+    timerId = setInterval(tick, 250);
+  }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function pauseTimer() { if (timerId) { remain = Math.max(0, Math.round((deadline - Date.now()) / 1000)); stopTimer(); } }
+  function resumeTimer() { if (!timerId && remain > 0) { deadline = Date.now() + remain * 1000; timerId = setInterval(tick, 250); } }
+  function tick() {
+    var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    if (left !== remain) { remain = left; renderTimer(left); }
+    if (left <= 0) { stopTimer(); $('#timer-note').classList.remove('hidden'); }
+  }
+  function renderTimer(left) {
+    var el = $('#timer-display'); if (!el) return;
+    el.textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+    el.className = left === 0 ? 'text-rose-600' : 'text-slate-700';
+  }
+
+  /* ============ routing ============ */
+  function switchView(name, opts) {
+    opts = opts || {};
+    if (VIEWS.indexOf(name) === -1) name = 'dashboard';
+    VIEWS.forEach(function (v) {
+      var sec = document.getElementById('view-' + v);
+      if (sec) sec.classList.toggle('hidden', v !== name);
+      var nav = document.getElementById('nav-' + v);
+      if (nav) nav.setAttribute('aria-current', v === name ? 'page' : 'false');
+    });
+    if (name === 'writing') resumeTimer(); else pauseTimer();
+    if (name === 'dashboard') renderDashboard();
+    if (name === 'bank') renderBank();
+    if (name === 'history') renderHistory();
+    if (name === 'settings') renderSettings();
+    if (opts.hash !== false && location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  /* ============ actions ============ */
+  function syncAnswers() {
+    var sess = ensureSession(TODAY);
+    sess.items.forEach(function (it, i) {
+      var ta = $('#ans-' + i);
+      if (ta) it.answer = ta.value;
+    });
+  }
+
+  function startTask() {
+    ensureSession(TODAY);
+    renderQuestions();
+    var sess = state.sessions[TODAY];
+    startTimer(sess.items.length * 180); // 1問あたり3分の目安
+    switchView('writing');
+  }
+
+  function submitAll() {
+    syncAnswers();
+    var sess = state.sessions[TODAY];
+    var targets = pendingItems(sess).map(function (p) { return p.item; });
+    if (!targets.length) { switchView('review'); return; }
+    if (!targets.some(function (it) { return (it.answer || '').trim(); })) {
+      $('#submit-error').classList.remove('hidden');
+      return;
+    }
+    $('#submit-error').classList.add('hidden');
+
+    var btn = $('#submit-btn'), original = btn.innerHTML;
+    btn.disabled = true;
+    lastAiError = '';
+
+    function localScore() {
+      targets.forEach(function (it) {
+        var g = grade(it);
+        it.score = g.score;
+        it.detail = { notes: g.notes, misses: g.misses.map(function (m) { return { variants: m.variants }; }) };
+      });
+    }
+
+    function finish() {
+      targets.forEach(function (it) {
+        var q = questionOf(it);
+        if (q && (it.answer || '').trim()) { addVocab(mergeVocab(q, it)); recordMisses(it); }
+      });
+      dedupeBank();
+      renderQuestions();
+      sess.phase = state.phase;
+      save();
+      btn.disabled = false; btn.innerHTML = original;
+      stopTimer();
+      renderReview();
+      switchView('review');
+      topUpIfLow();
+      if (syncEnabled()) syncNow(true).catch(function () { /* 同期失敗でも学習は止めない */ });
+    }
+
+    if (!getKey()) {
+      btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin" aria-hidden="true"></i> 採点中...';
+      setTimeout(function () { localScore(); finish(); }, 500);
+      return;
+    }
+
+    btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin" aria-hidden="true"></i> AI添削中...';
+    targets.forEach(function (it) { it.aiError = null; });
+
+    aiGradeAll(targets, function (i, n, extra) {
+      btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin" aria-hidden="true"></i> AI添削中... (' + i + '/' + n + ')' + (extra ? ' ' + extra : '');
+    }).then(function (failed) {
+      // AIで採点できなかった問題だけ簡易採点で埋める
+      targets.forEach(function (it) {
+        if (it.ai) return;
+        var g = grade(it);
+        it.score = g.score;
+        it.detail = { notes: g.notes, misses: g.misses.map(function (m) { return { variants: m.variants }; }) };
+      });
+      if (failed.length) {
+        var uniq = failed.filter(function (v, i2) { return failed.indexOf(v) === i2; });
+        lastAiError = uniq.join(' / ') + '（' + failed.length + '問）';
+      }
+      finish();
+    }).catch(function (err) {
+      lastAiError = err && err.message ? err.message : String(err);
+      targets.forEach(function (it) { it.ai = null; });
+      localScore();
+      finish();
+    });
+  }
+
+  function moreQuestions() {
+    syncAnswers();
+    addRound();
+    topUpIfLow();
+    renderQuestions();
+    var sess = state.sessions[TODAY];
+    startTimer(3 * 180);
+    switchView('writing');
+    var first = $$('.ans-input').filter(function (t) { return !t.value.trim(); })[0];
+    if (first) first.focus();
+  }
+
+  function setTag(id, type, phrase, meaning) {
+    var b = state.bank.filter(function (x) { return x.id === id; })[0];
+    if (!b) { b = { id: id, phrase: phrase, meaning: meaning, category: type, next: '明日', streak: 0 }; state.bank.push(b); }
+    b.category = type;
+    b.next = type === 'mastered' ? '6日後' : type === 'recall' ? '今日 (SRS Due)' : '明日';
+    b.u = Date.now();   // 同期時にどちらが新しいか判定するため
+    save();
+    $$('[data-vocab="' + id + '"] .tag-btn').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-type') === type);
+    });
+    $('#stat-recall').textContent = state.bank.filter(function (x) { return x.category === 'recall'; }).length;
+  }
+
+  function loadSample() {
+    var sess = ensureSession(TODAY);
+    sess.items.forEach(function (it, i) {
+      var q = questionOf(it), ta = $('#ans-' + i);
+      if (q && ta && !ta.value.trim()) { ta.value = it.type === 'free' ? q.casual : q.en; }
+    });
+    syncAnswers(); renderQuestions();
+  }
+
+  /* ============ events ============ */
+  var saveTimer = null;
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!el) return;
+    switch (el.getAttribute('data-action')) {
+      case 'nav':
+        if (el.getAttribute('data-view') === 'writing') { syncAnswers(); ensureSession(TODAY); renderQuestions(); }
+        if (el.getAttribute('data-view') === 'review') renderReview();
+        switchView(el.getAttribute('data-view'));
+        break;
+      case 'start-task':   startTask(); break;
+      case 'submit':       submitAll(); break;
+      case 'more':         moreQuestions(); break;
+      case 'load-sample':  loadSample(); break;
+      case 'tag':          setTag(el.getAttribute('data-id'), el.getAttribute('data-type'), el.getAttribute('data-phrase'), el.getAttribute('data-meaning')); break;
+      case 'filter':       state.filter = el.getAttribute('data-cat'); renderBank(); break;
+      case 'save-key': {
+        var v = ($('#api-key').value || '').trim();
+        var m = $('#key-msg');
+        if (!v) { m.textContent = 'キーを入力してください。'; m.className = 'text-sm font-bold pt-1 text-rose-600'; break; }
+        setKeyVal(v);
+        renderSettings();
+        m.textContent = '保存しました。「接続テスト」で動作を確認できます。';
+        m.className = 'text-sm font-bold pt-1 text-emerald-600';
+        break;
+      }
+      case 'test-key': testKey(); break;
+      case 'sync-save': {
+        var tk = ($('#gh-token').value || '').trim();
+        var gid = ($('#gist-id').value || '').trim();
+        var sm = $('#sync-msg');
+        if (tk) lsSet(GH_TOKEN_STORE, tk);
+        lsSet(GIST_ID_STORE, gid);
+        if (!ghToken()) { sm.textContent = 'トークンを入力してください。'; sm.className = 'text-sm font-bold pt-1 text-rose-600'; break; }
+        renderSyncStatus();
+        sm.textContent = '保存しました。「今すぐ同期」を押してください。';
+        sm.className = 'text-sm font-bold pt-1 text-emerald-600';
+        break;
+      }
+      case 'sync-now': {
+        var sm2 = $('#sync-msg');
+        if (!syncEnabled()) { sm2.textContent = 'トークンを保存してください。'; sm2.className = 'text-sm font-bold pt-1 text-rose-600'; break; }
+        sm2.textContent = '同期中...'; sm2.className = 'text-sm font-bold pt-1 text-slate-500';
+        syncNow(false).then(function () {
+          sm2.textContent = '同期が完了しました。' + (gistId() ? 'Gist ID: ' + gistId() : '');
+          sm2.className = 'text-sm font-bold pt-1 text-emerald-600';
+        }).catch(function (err) {
+          sm2.textContent = '同期に失敗しました: ' + (err && err.message ? err.message : err);
+          sm2.className = 'text-sm font-bold pt-1 text-rose-600';
+        });
+        break;
+      }
+      case 'sync-clear': {
+        lsSet(GH_TOKEN_STORE, ''); lsSet(GIST_ID_STORE, ''); lsSet(SYNC_AT_STORE, '');
+        renderSyncStatus();
+        var sm3 = $('#sync-msg');
+        sm3.textContent = '同期を解除しました。学習データはこの端末に残っています。';
+        sm3.className = 'text-sm font-bold pt-1 text-slate-600';
+        break;
+      }
+      case 'export': exportData(); break;
+      case 'gen-now': {
+        var gm = $('#gen-msg');
+        if (!getKey()) { gm.textContent = 'APIキーを登録してください。'; gm.className = 'text-sm font-bold text-rose-600'; break; }
+        gm.textContent = '生成中...（20秒ほどかかります）'; gm.className = 'text-sm font-bold text-slate-500';
+        generateQuestions().then(function (r) {
+          gm.textContent = '「' + r.unit.name + '」に自由英作文' + r.free.length + '問・和文英訳' + r.translate.length + '問を追加しました。';
+          gm.className = 'text-sm font-bold text-emerald-600';
+          renderGenStatus();
+        }).catch(function (err) {
+          gm.textContent = '生成に失敗しました: ' + (err && err.message ? err.message : err);
+          gm.className = 'text-sm font-bold text-rose-600';
+        });
+        break;
+      }
+      case 'regrade': {
+        var sess2 = state.sessions[TODAY];
+        var it2 = sess2 && sess2.items[+el.getAttribute('data-idx')];
+        if (!it2 || !getKey()) break;
+        el.disabled = true; el.textContent = '再採点中...';
+        aiGradeWithRetry(it2, getKey(), getModel(), function () { }).then(function (r) {
+          it2.ai = r; it2.score = r.score; it2.detail = null; it2.aiError = null;
+          save(); renderReview();
+        }).catch(function (err) {
+          it2.aiError = (err && err.message) ? err.message : String(err);
+          save(); renderReview();
+        });
+        break;
+      }
+      case 'clear-key': {
+        setKeyVal('');
+        renderSettings();
+        var m2 = $('#key-msg');
+        m2.textContent = 'キーを削除しました。簡易採点に戻ります。';
+        m2.className = 'text-sm font-bold pt-1 text-slate-600';
+        break;
+      }
+      case 'advance':
+        if (canAdvance() && state.phase < PHASES.length) { state.phase += 1; save(); renderDashboard(); }
+        break;
+      case 'reset':
+        if (window.confirm('保存された学習データをすべて削除して初期状態に戻します。よろしいですか？')) {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (err) { /* noop */ }
+          state = defaultState(); save(); renderDashboard(); renderBank(); renderHistory(); switchView('dashboard');
+        }
+        break;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('ans-input')) {
+      var idx = t.getAttribute('data-idx');
+      var el = $('[data-wc="' + idx + '"]');
+      if (el) el.textContent = wordCount(t.value);
+      // 入力のたびに state へ反映（画面を移動しても消えない）
+      var sess = state.sessions[TODAY];
+      if (sess && sess.items[+idx]) sess.items[+idx].answer = t.value;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, 600);
+      if (t.value.trim()) $('#submit-error').classList.add('hidden');
+      updateProgress();
+    }
+    if (t && t.id === 'history-keyword') renderHistory();
+  });
+
+  document.addEventListener('change', function (e) {
+    if (e.target && (e.target.id === 'history-date' || e.target.id === 'history-type')) renderHistory();
+    if (e.target && e.target.id === 'import-file' && e.target.files && e.target.files[0]) {
+      importData(e.target.files[0]);
+      e.target.value = '';
+    }
+    if (e.target && e.target.id === 'api-model') { setModel(e.target.value); renderSettings(); }
+    if (e.target && e.target.id === 'gen-toggle') { setAutoGen(e.target.checked); renderGenStatus(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !$('#view-writing').classList.contains('hidden')) {
+      e.preventDefault(); submitAll();
+    }
+  });
+
+  window.addEventListener('beforeunload', function () { syncAnswers(); save(); });
+  window.addEventListener('hashchange', function () { switchView(location.hash.slice(1) || 'dashboard', { hash: false }); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { syncAnswers(); save(); pauseTimer(); }
+    else if (!$('#view-writing').classList.contains('hidden')) resumeTimer();
+  });
+
+  /* ============ init ============ */
+  dedupeBank();
+  ensureSession(TODAY);
+  renderQuestions();
+  renderBank();
+  renderDashboard();
+  renderTimer(0);
+  switchView(location.hash.slice(1) || 'dashboard', { hash: false });
+
+  // 起動時に他端末の記録を取り込む（失敗しても通常どおり使える）
+  if (syncEnabled()) {
+    syncNow(true).then(function () { renderHistory(); }).catch(function (e) { console.warn('同期に失敗しました', e); });
+  }
 })();
 </script>
-
 </body>
 </html>
